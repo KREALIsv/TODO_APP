@@ -487,18 +487,12 @@ class _ChecklistItemRowState extends State<_ChecklistItemRow> {
     _controller = TextEditingController(text: widget.item.title);
     _focusNode = FocusNode();
     _focusNode.addListener(_onFocusChanged);
-    if (_isDraft) {
-      // Delay past sheet/list layout + IME metrics so Safari does not
-      // double-scroll the draft row off-screen (same race as compose sheet).
-      final delay = kIsWeb
-          ? const Duration(milliseconds: 280)
-          : Duration.zero;
+    // Never autofocus drafts on web: Safari + Flutter both scroll the focused
+    // DOM input and park the editor above the visual viewport (blank screen
+    // above the keyboard). Native keeps the convenience autofocus.
+    if (_isDraft && !kIsWeb) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        Future<void>.delayed(delay, () {
-          if (!mounted || !_isDraft) return;
-          _focusNode.requestFocus();
-          _keepDraftVisible();
-        });
+        if (mounted && _isDraft) _focusNode.requestFocus();
       });
     }
   }
@@ -508,31 +502,6 @@ class _ChecklistItemRowState extends State<_ChecklistItemRow> {
     if (_focused != focused) {
       setState(() => _focused = focused);
     }
-    if (focused) _keepDraftVisible();
-  }
-
-  /// Soft ensureVisible after focus/keyboard — avoid eager scrollPadding
-  /// overshoot that parks the caret above the visible viewport on mobile web.
-  void _keepDraftVisible() {
-    if (!kIsWeb) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_focusNode.hasFocus) return;
-      final fieldContext = context;
-      final box = fieldContext.findRenderObject();
-      if (box is! RenderBox || !box.hasSize) return;
-      final media = MediaQuery.of(fieldContext);
-      final top = box.localToGlobal(Offset.zero).dy;
-      final bottom = top + box.size.height;
-      final keyboardTop =
-          media.size.height - media.viewInsets.bottom - 12;
-      if (top >= 0 && bottom <= keyboardTop) return;
-      Scrollable.ensureVisible(
-        fieldContext,
-        alignment: 0.35,
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOut,
-      );
-    });
   }
 
   @override
@@ -611,9 +580,11 @@ class _ChecklistItemRowState extends State<_ChecklistItemRow> {
                     textInputAction: TextInputAction.done,
                     minLines: 1,
                     maxLines: 3,
-                    // Keep small: large padding + keyboard resize overshoots
-                    // on mobile web and hides the draft above the viewport.
-                    scrollPadding: const EdgeInsets.fromLTRB(20, 24, 20, 48),
+                    // Zero on web: default/large scrollPadding + Safari focus
+                    // scroll blanks the editor above the keyboard.
+                    scrollPadding: kIsWeb
+                        ? EdgeInsets.zero
+                        : const EdgeInsets.fromLTRB(20, 24, 20, 48),
                     style: baseStyle?.copyWith(
                       fontSize: inputFontSize,
                       decoration:

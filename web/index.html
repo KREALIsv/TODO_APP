@@ -229,11 +229,11 @@
         var host = document.querySelector('flutter-view');
         if (!host || !vv) return;
         var ox = vv.offsetLeft || 0;
-        var oy = vv.offsetTop || 0;
-        // Translate the fixed host so (0,0) lines up with the visible area.
-        // Do not rewrite width/height — Flutter measures documentElement size.
-        if (ox || oy) {
-          host.style.transform = 'translate(' + ox + 'px, ' + oy + 'px)';
+        // Only correct *horizontal* pan. Translating offsetTop double-shifts
+        // with the keyboard / viewInsets and blanks the screen above the IME
+        // (classic white page when focusing a checklist draft).
+        if (ox) {
+          host.style.transform = 'translate(' + ox + 'px, 0)';
         } else if (host.style.transform) {
           host.style.transform = '';
         }

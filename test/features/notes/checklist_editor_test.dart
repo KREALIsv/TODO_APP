@@ -219,14 +219,9 @@ void main() {
 
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.style?.fontSize, greaterThanOrEqualTo(16));
-    expect(
-      field.scrollPadding.bottom,
-      lessThanOrEqualTo(64),
-      reason: 'large scrollPadding overshoots on mobile web keyboard resize',
-    );
   });
 
-  testWidgets('adding first draft keeps editor width within phone viewport', (
+  testWidgets('adding first draft keeps row on-screen without forced scroll jump', (
     WidgetTester tester,
   ) async {
     const viewport = Size(390, 844);
@@ -262,6 +257,10 @@ void main() {
       ),
     );
 
+    final listFinder = find.byType(Scrollable).first;
+    final scrollBefore =
+        tester.state<ScrollableState>(listFinder).position.pixels;
+
     await tester.tap(find.text('Añade un elemento'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
@@ -271,10 +270,11 @@ void main() {
     expect(fieldRect.left, greaterThanOrEqualTo(0));
     expect(fieldRect.right, lessThanOrEqualTo(viewport.width));
     expect(fieldRect.top, greaterThanOrEqualTo(0));
-    expect(
-      fieldRect.bottom,
-      lessThanOrEqualTo(viewport.height),
-      reason: 'draft row must stay inside the phone viewport after autofocus',
-    );
+    expect(fieldRect.bottom, lessThanOrEqualTo(viewport.height));
+
+    final scrollAfter =
+        tester.state<ScrollableState>(listFinder).position.pixels;
+    // Adding a draft must not fling the list away (blank screen above IME).
+    expect((scrollAfter - scrollBefore).abs(), lessThan(8));
   });
 }
