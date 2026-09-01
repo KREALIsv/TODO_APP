@@ -199,4 +199,82 @@ void main() {
     final committedDecoration = committedRow.decoration! as BoxDecoration;
     expect(committedDecoration.border, isNull);
   });
+
+  testWidgets('checklist item TextField uses ≥16px to avoid Safari zoom', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ChecklistEditor(
+            title: 'Mi lista',
+            items: const [
+              ChecklistItem(id: '1', title: 'Paso 1', completed: false),
+            ],
+            onChanged: ({required title, required items}) {},
+          ),
+        ),
+      ),
+    );
+
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.style?.fontSize, greaterThanOrEqualTo(16));
+    expect(
+      field.scrollPadding.bottom,
+      lessThanOrEqualTo(64),
+      reason: 'large scrollPadding overshoots on mobile web keyboard resize',
+    );
+  });
+
+  testWidgets('adding first draft keeps editor width within phone viewport', (
+    WidgetTester tester,
+  ) async {
+    const viewport = Size(390, 844);
+    tester.view.physicalSize = viewport;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    var checklistItems = const <ChecklistItem>[];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              return ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  ChecklistEditor(
+                    title: 'Checklist',
+                    items: checklistItems,
+                    onChanged: ({required title, required items}) {
+                      setState(() => checklistItems = items);
+                    },
+                  ),
+                  const SizedBox(height: 400),
+                  const Text('Guardar'),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Añade un elemento'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    expect(checklistItems.length, 1);
+    final fieldRect = tester.getRect(find.byType(TextField));
+    expect(fieldRect.left, greaterThanOrEqualTo(0));
+    expect(fieldRect.right, lessThanOrEqualTo(viewport.width));
+    expect(fieldRect.top, greaterThanOrEqualTo(0));
+    expect(
+      fieldRect.bottom,
+      lessThanOrEqualTo(viewport.height),
+      reason: 'draft row must stay inside the phone viewport after autofocus',
+    );
+  });
 }

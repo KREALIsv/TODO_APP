@@ -1,9 +1,15 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../global/themes/app_colors.dart';
 import '../../../../global/widgets/outlined_add_chip.dart';
 import '../../domain/checklist_item.dart';
+
+/// iOS Safari zooms the page when a focused `<input>` is under 16px.
+/// Flutter mirrors [TextStyle.fontSize] onto that DOM node, so checklist
+/// fields must stay at bodyLarge (16) — bodyMedium (14) cropped the editor.
+const double _kMinMobileWebInputFontSize = 16;
 
 typedef ChecklistChanged = void Function({
   required String? title,
@@ -473,6 +479,7 @@ class _ChecklistItemRowState extends State<_ChecklistItemRow> {
   bool _focused = false;
 
   bool get _showActions => _hovering || _focused;
+  bool get _isDraft => widget.item.title.trim().isEmpty;
 
   @override
   void initState() {
@@ -480,9 +487,18 @@ class _ChecklistItemRowState extends State<_ChecklistItemRow> {
     _controller = TextEditingController(text: widget.item.title);
     _focusNode = FocusNode();
     _focusNode.addListener(_onFocusChanged);
-    if (widget.item.title.isEmpty) {
+    if (_isDraft) {
+      // Delay past sheet/list layout + IME metrics so Safari does not
+      // double-scroll the draft row off-screen (same race as compose sheet).
+      final delay = kIsWeb
+          ? const Duration(milliseconds: 280)
+          : Duration.zero;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _focusNode.requestFocus();
+        Future<void>.delayed(delay, () {
+          if (!mounted || !_isDraft) return;
+          _focusNode.requestFocus();
+          _keepDraftVisible();
+        });
       });
     }
   }
@@ -492,6 +508,31 @@ class _ChecklistItemRowState extends State<_ChecklistItemRow> {
     if (_focused != focused) {
       setState(() => _focused = focused);
     }
+    if (focused) _keepDraftVisible();
+  }
+
+  /// Soft ensureVisible after focus/keyboard — avoid eager scrollPadding
+  /// overshoot that parks the caret above the visible viewport on mobile web.
+  void _keepDraftVisible() {
+    if (!kIsWeb) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_focusNode.hasFocus) return;
+      final fieldContext = context;
+      final box = fieldContext.findRenderObject();
+      if (box is! RenderBox || !box.hasSize) return;
+      final media = MediaQuery.of(fieldContext);
+      final top = box.localToGlobal(Offset.zero).dy;
+      final bottom = top + box.size.height;
+      final keyboardTop =
+          media.size.height - media.viewInsets.bottom - 12;
+      if (top >= 0 && bottom <= keyboardTop) return;
+      Scrollable.ensureVisible(
+        fieldContext,
+        alignment: 0.35,
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+      );
+    });
   }
 
   @override
@@ -516,8 +557,13 @@ class _ChecklistItemRowState extends State<_ChecklistItemRow> {
     final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final completed = widget.item.completed;
-    final isDraft = widget.item.title.trim().isEmpty;
+    final isDraft = _isDraft;
     final isEditing = _focused || isDraft;
+    // Prefer bodyLarge (16): under 16px Safari zooms and crops the editor.
+    final baseStyle = textTheme.bodyLarge ?? textTheme.bodyMedium;
+    final inputFontSize = (baseStyle?.fontSize ?? _kMinMobileWebInputFontSize)
+        .clamp(_kMinMobileWebInputFontSize, 22.0)
+        .toDouble();
 
     return MouseRegion(
       onEnter: (_) => setState(() => _hovering = true),
@@ -565,7 +611,11 @@ class _ChecklistItemRowState extends State<_ChecklistItemRow> {
                     textInputAction: TextInputAction.done,
                     minLines: 1,
                     maxLines: 3,
-                    style: textTheme.bodyMedium?.copyWith(
+                    // Keep small: large padding + keyboard resize overshoots
+                    // on mobile web and hides the draft above the viewport.
+                    scrollPadding: const EdgeInsets.fromLTRB(20, 24, 20, 48),
+                    style: baseStyle?.copyWith(
+                      fontSize: inputFontSize,
                       decoration:
                           completed ? TextDecoration.lineThrough : null,
                       color: completed ? AppColors.neutral60 : AppColors.black,
