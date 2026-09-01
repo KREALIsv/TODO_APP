@@ -18,7 +18,7 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="description" content="WODO — captura notas y tareas al instante.">
   <meta name="theme-color" content="#F2327D">
 
@@ -203,10 +203,14 @@
       if (el) el.remove();
     };
 
-    // If Safari still nudges scrollTop/Left on focus, snap back immediately.
-    // position:fixed usually prevents this; this is a safety net for WebKit.
+    // Keep Flutter aligned with the *visual* viewport. On iOS Safari, focusing
+    // an input pans visualViewport (offsetLeft/Top) without changing
+    // window.scrollX/Y — that crops the AppBar (Guardar) and shifts the layout.
     (function () {
-      var resetScroll = function () {
+      var vv = window.visualViewport;
+      var syncTimer = null;
+
+      var resetDocumentScroll = function () {
         if (window.scrollX || window.scrollY) {
           window.scrollTo(0, 0);
         }
@@ -219,12 +223,46 @@
           document.body.scrollLeft = 0;
         }
       };
-      window.addEventListener('scroll', resetScroll, { passive: true });
-      if (window.visualViewport) {
-        window.visualViewport.addEventListener('scroll', resetScroll, {
-          passive: true,
-        });
+
+      var syncVisualViewport = function () {
+        resetDocumentScroll();
+        var host = document.querySelector('flutter-view');
+        if (!host || !vv) return;
+        var ox = vv.offsetLeft || 0;
+        var oy = vv.offsetTop || 0;
+        // Translate the fixed host so (0,0) lines up with the visible area.
+        // Do not rewrite width/height — Flutter measures documentElement size.
+        if (ox || oy) {
+          host.style.transform = 'translate(' + ox + 'px, ' + oy + 'px)';
+        } else if (host.style.transform) {
+          host.style.transform = '';
+        }
+      };
+
+      var scheduleSync = function () {
+        if (syncTimer) return;
+        syncTimer = window.setTimeout(function () {
+          syncTimer = null;
+          syncVisualViewport();
+        }, 0);
+      };
+
+      window.addEventListener('scroll', scheduleSync, { passive: true });
+      if (vv) {
+        vv.addEventListener('scroll', scheduleSync, { passive: true });
+        vv.addEventListener('resize', scheduleSync, { passive: true });
       }
+      // Focus often pans after the first frame (keyboard animation).
+      window.addEventListener('focusin', function () {
+        scheduleSync();
+        window.setTimeout(syncVisualViewport, 50);
+        window.setTimeout(syncVisualViewport, 280);
+      });
+      window.addEventListener('focusout', function () {
+        window.setTimeout(syncVisualViewport, 50);
+        window.setTimeout(syncVisualViewport, 280);
+      });
+      syncVisualViewport();
     })();
 
     (async function () {

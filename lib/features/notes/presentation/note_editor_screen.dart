@@ -542,15 +542,41 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
       );
     }
 
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    // On mobile web Safari can pan the visual viewport and hide the AppBar
+    // (and with it Guardar). Keep a save control above the keyboard.
+    final showKeyboardSave = keyboardOpen;
+
     return Scaffold(
+      resizeToAvoidBottomInset: true,
       appBar: AppBar(
         title: Text(_appBarTitle),
         actions: _buildActions(),
       ),
       body: SafeArea(
         top: false,
+        bottom: !showKeyboardSave,
         child: _buildFields(),
       ),
+      bottomNavigationBar: showKeyboardSave
+          ? Material(
+              elevation: 6,
+              color: Theme.of(context).colorScheme.surface,
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: _save,
+                      child: const Text('Guardar'),
+                    ),
+                  ),
+                ),
+              ),
+            )
+          : null,
     );
   }
 }
