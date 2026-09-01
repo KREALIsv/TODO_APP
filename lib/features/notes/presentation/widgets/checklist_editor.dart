@@ -182,6 +182,18 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
         ),
       ],
     );
+    // Web: keep the new draft in view without focusing it (focus blanks Safari).
+    if (kIsWeb) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Scrollable.ensureVisible(
+          context,
+          alignment: 0.55,
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+        );
+      });
+    }
   }
 
   bool get _hasDraftItem =>

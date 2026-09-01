@@ -210,6 +210,25 @@
       var vv = window.visualViewport;
       var syncTimer = null;
 
+      // Flutter focuses a transparent .flt-text-editing node; Safari then
+      // scrollIntoView / focus-scrolls and blanks the canvas above the keyboard.
+      var nativeFocus = HTMLElement.prototype.focus;
+      HTMLElement.prototype.focus = function (options) {
+        if (this.classList && this.classList.contains('flt-text-editing')) {
+          var opts = options ? Object.assign({}, options) : {};
+          opts.preventScroll = true;
+          return nativeFocus.call(this, opts);
+        }
+        return nativeFocus.call(this, options);
+      };
+      var nativeScrollIntoView = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = function () {
+        if (this.classList && this.classList.contains('flt-text-editing')) {
+          return;
+        }
+        return nativeScrollIntoView.apply(this, arguments);
+      };
+
       var resetDocumentScroll = function () {
         if (window.scrollX || window.scrollY) {
           window.scrollTo(0, 0);

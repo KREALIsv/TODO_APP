@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
@@ -119,7 +120,9 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
     _noteId = item?.id ?? _uuid.v4();
     _discardUnsavedAttachments = true;
 
-    if (!_isEditing) {
+    if (!_isEditing && !kIsWeb) {
+      // Skip title autofocus on web — same Safari focus-scroll blanking as
+      // checklist drafts. User taps the title field to start typing.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _titleFocus.requestFocus();
       });
@@ -393,7 +396,9 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
           textInputAction: TextInputAction.newline,
           minLines: 1,
           maxLines: 8,
-          scrollPadding: const EdgeInsets.only(bottom: 120),
+          scrollPadding: kIsWeb
+              ? EdgeInsets.zero
+              : const EdgeInsets.only(bottom: 120),
           decoration: const InputDecoration(
             hintText: 'Escribe un título',
             alignLabelWithHint: true,
@@ -405,7 +410,9 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
           textCapitalization: TextCapitalization.sentences,
           minLines: 4,
           maxLines: 8,
-          scrollPadding: const EdgeInsets.only(bottom: 120),
+          scrollPadding: kIsWeb
+              ? EdgeInsets.zero
+              : const EdgeInsets.only(bottom: 120),
           decoration: const InputDecoration(
             hintText: 'Añade detalles (opcional)',
             alignLabelWithHint: true,
