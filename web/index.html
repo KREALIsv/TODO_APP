@@ -18,8 +18,12 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <!-- No maximum-scale: allow manual pinch-zoom for a11y. Safari auto-zoom on
-       focus is avoided by ≥16px editor/checklist inputs + preventScroll below. -->
+  <!-- Prefer no maximum-scale for a11y (manual pinch-zoom). Flutter Web's
+       FullPageEmbeddingStrategy still replaces this at runtime with
+       maximum-scale=1.0,user-scalable=no — fighting that risks the Safari
+       focus/pan blank-screen fix (visualViewport sync assumes scale≈1).
+       Safari auto-zoom on focus is separately mitigated by ≥16px inputs +
+       preventScroll / scrollIntoView guards below. -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="description" content="WODO — captura notas y tareas al instante.">
   <meta name="theme-color" content="#F2327D">
