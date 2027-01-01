@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:todos_app/features/notes/domain/checklist_item.dart';
 import 'package:todos_app/features/notes/presentation/widgets/checklist_editor.dart';
+import 'package:todos_app/global/themes/tokens.dart';
 import 'package:todos_app/global/widgets/outlined_add_chip.dart';
 
 void main() {
@@ -219,6 +220,65 @@ void main() {
 
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.style?.fontSize, greaterThanOrEqualTo(16));
+  });
+
+  testWidgets('draft row and add chip keep ThemeTokens.padding gap', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ChecklistEditor(
+            title: 'Mi lista',
+            items: const [
+              ChecklistItem(id: '1', title: '', completed: false),
+            ],
+            onChanged: ({required title, required items}) {},
+          ),
+        ),
+      ),
+    );
+
+    final draftRow = tester.getRect(
+      find.ancestor(
+        of: find.byType(TextField),
+        matching: find.byType(AnimatedContainer),
+      ).first,
+    );
+    final addChip = tester.getRect(find.byType(OutlinedAddChip));
+    final gap = addChip.top - draftRow.bottom;
+    expect(
+      gap,
+      greaterThanOrEqualTo(ThemeTokens.padding),
+      reason:
+          'draft card must leave ≥ ${ThemeTokens.padding}px '
+          'before «Añade un elemento»',
+    );
+  });
+
+  testWidgets('filled items keep ThemeTokens.padding between rows', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ChecklistEditor(
+            title: 'Mi lista',
+            items: const [
+              ChecklistItem(id: '1', title: 'Paso 1', completed: false),
+              ChecklistItem(id: '2', title: 'Paso 2', completed: false),
+            ],
+            onChanged: ({required title, required items}) {},
+          ),
+        ),
+      ),
+    );
+
+    final rows = find.byType(AnimatedContainer);
+    expect(rows, findsNWidgets(2));
+    final first = tester.getRect(rows.at(0));
+    final second = tester.getRect(rows.at(1));
+    expect(second.top - first.bottom, greaterThanOrEqualTo(ThemeTokens.padding));
   });
 
   testWidgets('delete item control exposes ≥44×44 touch target', (

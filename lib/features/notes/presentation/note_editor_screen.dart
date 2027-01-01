@@ -354,10 +354,15 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
   }
 
   List<Widget> _buildActions() {
+    // Compact icon actions so "Guardar" stays fully visible at 390px
+    // (default 48px IconButtons + label otherwise clip the trailing edge).
+    const iconConstraints = BoxConstraints(minWidth: 40, minHeight: 40);
     return [
       IconButton(
         tooltip: _pinned ? 'Desfijar' : 'Fijar',
         onPressed: () => setState(() => _pinned = !_pinned),
+        visualDensity: VisualDensity.compact,
+        constraints: iconConstraints,
         icon: Icon(
           _pinned ? Icons.push_pin : Icons.push_pin_outlined,
           color: _pinned ? Theme.of(context).colorScheme.primary : null,
@@ -367,16 +372,26 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
         IconButton(
           tooltip: 'Archivar',
           onPressed: _archive,
+          visualDensity: VisualDensity.compact,
+          constraints: iconConstraints,
           icon: const Icon(Icons.archive_outlined),
         ),
         IconButton(
           tooltip: 'Eliminar',
           onPressed: _delete,
+          visualDensity: VisualDensity.compact,
+          constraints: iconConstraints,
           icon: const Icon(Icons.delete_outline),
         ),
       ],
       TextButton(
         onPressed: _save,
+        style: TextButton.styleFrom(
+          visualDensity: VisualDensity.compact,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          minimumSize: const Size(0, 40),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
         child: const Text('Guardar'),
       ),
     ];
@@ -570,6 +585,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
       appBar: AppBar(
         // Scale down on narrow widths (e.g. 390) so the full title stays
         // readable without pushing pin/archive/delete/Guardar off-layout.
+        titleSpacing: 0,
         title: FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,

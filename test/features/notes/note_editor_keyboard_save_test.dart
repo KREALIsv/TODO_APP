@@ -154,6 +154,9 @@ void main() {
     expect(titleRect.right, lessThanOrEqualTo(saveRect.left + 0.5));
     expect(saveRect.right, lessThanOrEqualTo(viewport.width + 0.5));
     expect(titleRect.width, greaterThan(40));
+    // Full "Guardar" label fits (not clipped to "Guard").
+    expect(find.text('Guardar'), findsOneWidget);
+    expect(saveRect.width, greaterThan(56));
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
