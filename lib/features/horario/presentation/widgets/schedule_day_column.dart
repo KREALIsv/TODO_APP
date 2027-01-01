@@ -53,11 +53,12 @@ class ScheduleDayColumn extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (showHeader)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
+          SizedBox(
+            height: 52,
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
                     scheduleWeekdayLabelsShort[date.weekday] ?? '',
@@ -77,16 +78,17 @@ class ScheduleDayColumn extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                         ),
                   ),
-                  if (highlightToday && _isToday)
-                    Container(
-                      margin: const EdgeInsets.only(top: 4),
-                      height: 3,
-                      width: 28,
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
+                  Container(
+                    margin: const EdgeInsets.only(top: 4),
+                    height: 3,
+                    width: 28,
+                    decoration: BoxDecoration(
+                      color: highlightToday && _isToday
+                          ? Theme.of(context).colorScheme.primary
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(999),
                     ),
+                  ),
                 ],
               ),
             ),
@@ -159,9 +161,11 @@ class ScheduleTimeGutter extends StatelessWidget {
   Widget build(BuildContext context) {
     final labels = <Widget>[];
     for (var minute = startMinute; minute <= endMinute; minute += 60) {
+      final rawTop = topPadding + (minute - startMinute) * pixelsPerMinute - 8;
+      final top = rawTop < 0 ? 0.0 : rawTop;
       labels.add(
         Positioned(
-          top: topPadding + (minute - startMinute) * pixelsPerMinute - 8,
+          top: top,
           left: 0,
           right: 4,
           child: Text(
@@ -177,8 +181,8 @@ class ScheduleTimeGutter extends StatelessWidget {
     final span = (endMinute - startMinute).clamp(60, 24 * 60);
     return SizedBox(
       width: 44,
-      height: topPadding + span * pixelsPerMinute,
-      child: Stack(children: labels),
+      height: topPadding + span * pixelsPerMinute + 12,
+      child: Stack(clipBehavior: Clip.none, children: labels),
     );
   }
 }

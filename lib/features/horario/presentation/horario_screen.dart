@@ -80,15 +80,22 @@ class _HorarioScreenState extends State<HorarioScreen> {
   }
 
   (int, int) _visibleRange(List<ScheduleBlock> blocks) {
-    if (blocks.isEmpty) return (7 * 60, 22 * 60);
+    // Keep a readable day window; expand if blocks fall outside.
+    var start = 7 * 60;
+    var end = 22 * 60;
+    if (blocks.isEmpty) return (start, end);
     var minStart = blocks.first.startMinute;
     var maxEnd = blocks.first.endMinute;
     for (final block in blocks) {
       if (block.startMinute < minStart) minStart = block.startMinute;
       if (block.endMinute > maxEnd) maxEnd = block.endMinute;
     }
-    final start = ((minStart ~/ 60) * 60 - 60).clamp(0, 20 * 60);
-    final end = (((maxEnd + 59) ~/ 60) * 60 + 60).clamp(start + 60, 24 * 60);
+    if (minStart < start) {
+      start = ((minStart ~/ 60) * 60).clamp(0, 20 * 60);
+    }
+    if (maxEnd > end) {
+      end = (((maxEnd + 59) ~/ 60) * 60).clamp(start + 60, 24 * 60);
+    }
     return (start, end);
   }
 
