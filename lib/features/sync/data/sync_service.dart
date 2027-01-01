@@ -10,6 +10,8 @@ import 'package:uuid/uuid.dart';
 import '../../settings/presentation/data_backup.dart';
 import '../../auth/data/auth_service.dart';
 import '../../auth/domain/auth_session_expired_exception.dart';
+import '../../horario/data/schedule_blocks_repository.dart';
+import '../../horario/data/schedule_groups_repository.dart';
 import '../../notes/data/day_entries_repository.dart';
 import '../../notes/data/notes_repository.dart';
 import '../../notes/data/tags_repository.dart';
@@ -39,6 +41,10 @@ class SyncService extends ChangeNotifier {
   final NotesRepository _notes = NotesRepository.instance;
   final TagsRepository _tags = TagsRepository.instance;
   final DayEntriesRepository _dayEntries = DayEntriesRepository.instance;
+  final ScheduleGroupsRepository _scheduleGroups =
+      ScheduleGroupsRepository.instance;
+  final ScheduleBlocksRepository _scheduleBlocks =
+      ScheduleBlocksRepository.instance;
 
   late Box<dynamic> _box;
   Timer? _debounce;
@@ -68,6 +74,8 @@ class SyncService extends ChangeNotifier {
     _notes.changes.addListener(_scheduleSync);
     _tags.changes.addListener(_scheduleSync);
     _dayEntries.changes.addListener(_scheduleSync);
+    _scheduleGroups.changes.addListener(_scheduleSync);
+    _scheduleBlocks.changes.addListener(_scheduleSync);
     DeviceIdentity.instance.addListener(_onSyncEligibilityChanged);
     Timer.periodic(const Duration(seconds: 30), (_) => syncNow());
     _onAuthChanged();
@@ -123,7 +131,19 @@ class SyncService extends ChangeNotifier {
     final dayEntries = <String, Map<String, dynamic>>{
       for (final entry in _dayEntries.getAll()) entry.id: entry.toMap(),
     };
-    return {'note': notes, 'tag': tags, 'dayEntry': dayEntries};
+    final scheduleGroups = <String, Map<String, dynamic>>{
+      for (final group in _scheduleGroups.getAll()) group.id: group.toMap(),
+    };
+    final scheduleBlocks = <String, Map<String, dynamic>>{
+      for (final block in _scheduleBlocks.getAll()) block.id: block.toMap(),
+    };
+    return {
+      'note': notes,
+      'tag': tags,
+      'dayEntry': dayEntries,
+      'scheduleGroup': scheduleGroups,
+      'scheduleBlock': scheduleBlocks,
+    };
   }
 
   Future<void> _push(
@@ -229,6 +249,12 @@ class SyncService extends ChangeNotifier {
         case 'dayEntry':
           await _dayEntries.deleteFromSync(entityId);
           break;
+        case 'scheduleGroup':
+          await _scheduleGroups.deleteFromSync(entityId);
+          break;
+        case 'scheduleBlock':
+          await _scheduleBlocks.deleteFromSync(entityId);
+          break;
       }
       return;
     }
@@ -255,6 +281,12 @@ class SyncService extends ChangeNotifier {
         break;
       case 'dayEntry':
         await _dayEntries.saveFromSync(payload);
+        break;
+      case 'scheduleGroup':
+        await _scheduleGroups.saveFromSync(payload);
+        break;
+      case 'scheduleBlock':
+        await _scheduleBlocks.saveFromSync(payload);
         break;
     }
   }
@@ -447,6 +479,8 @@ class SyncService extends ChangeNotifier {
       hasLocalContent: deviceHasAccountSpecificContent(
         notes: _notes,
         dayEntries: _dayEntries,
+        scheduleGroups: _scheduleGroups,
+        scheduleBlocks: _scheduleBlocks,
       ),
     );
     if (prompt != null) {

@@ -8,6 +8,8 @@ import 'app/app.dart';
 import 'core/theme/theme.dart';
 import 'core/web/boot_ready.dart';
 import 'features/auth/data/auth_session_repository.dart';
+import 'features/horario/data/schedule_blocks_repository.dart';
+import 'features/horario/data/schedule_groups_repository.dart';
 import 'features/notes/data/attachments_repository.dart';
 import 'features/notes/data/day_entries_repository.dart';
 import 'features/notes/data/notes_repository.dart';
@@ -52,6 +54,8 @@ class _BootstrapAppState extends State<_BootstrapApp> {
         DayEntriesRepository.instance.init(),
         TagsRepository.instance.init(),
         AttachmentsRepository.instance.init(),
+        ScheduleGroupsRepository.instance.init(),
+        ScheduleBlocksRepository.instance.init(),
         SettingsRepository.instance.init(),
         AuthSessionRepository.instance.init(),
         DeviceIdentity.instance.init(),

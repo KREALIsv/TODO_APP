@@ -1,5 +1,5 @@
 export interface SyncResponseItem {
-  entityType: 'note' | 'tag' | 'dayEntry';
+  entityType: 'note' | 'tag' | 'dayEntry' | 'scheduleGroup' | 'scheduleBlock';
   entityId: string;
   operation: 'CREATE' | 'UPDATE' | 'DELETE';
   payload: Record<string, unknown> | null;

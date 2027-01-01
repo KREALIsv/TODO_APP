@@ -4,8 +4,13 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
+import 'package:hive_ce/hive.dart';
 
 import '../../../core/io/share_bytes_file.dart';
+import '../../horario/data/schedule_blocks_repository.dart';
+import '../../horario/data/schedule_groups_repository.dart';
+import '../../horario/domain/schedule_block.dart';
+import '../../horario/domain/schedule_group.dart';
 import '../../notes/data/attachments_repository.dart';
 import '../../notes/data/day_entries_repository.dart';
 import '../../notes/data/notes_repository.dart';
@@ -18,9 +23,9 @@ enum ImportResult { success, cancelled, invalid }
 
 const backupMimeType = 'application/json';
 const backupFileExtension = 'json';
-const backupFormatVersion = 2;
+const backupFormatVersion = 3;
 
-/// Parsed backup payload (v1 notes-only or v2 full content).
+/// Parsed backup payload (v1 notes-only, v2 full content, v3 + horario).
 class BackupPayload {
   const BackupPayload({
     required this.version,
@@ -28,6 +33,8 @@ class BackupPayload {
     this.tags,
     this.dayEntries = const [],
     this.attachments = const [],
+    this.scheduleGroups = const [],
+    this.scheduleBlocks = const [],
   });
 
   final int version;
@@ -35,6 +42,8 @@ class BackupPayload {
   final Map<String, dynamic>? tags;
   final List<Map<String, dynamic>> dayEntries;
   final List<Map<String, dynamic>> attachments;
+  final List<Map<String, dynamic>> scheduleGroups;
+  final List<Map<String, dynamic>> scheduleBlocks;
 }
 
 /// Suggested filename for exported backups (`wodo_backup_2026-07-21T12-00-00.json`).
@@ -43,11 +52,43 @@ String backupFileName({DateTime? at}) {
   return 'wodo_backup_$stamp.$backupFileExtension';
 }
 
+List<Map<String, dynamic>> _safeScheduleGroupsExport(
+  ScheduleGroupsRepository? scheduleGroups,
+) {
+  final repo = scheduleGroups ?? ScheduleGroupsRepository.instance;
+  if (!Hive.isBoxOpen(ScheduleGroupsRepository.boxName) &&
+      scheduleGroups == null) {
+    return const [];
+  }
+  try {
+    return repo.exportAllMaps();
+  } catch (_) {
+    return const [];
+  }
+}
+
+List<Map<String, dynamic>> _safeScheduleBlocksExport(
+  ScheduleBlocksRepository? scheduleBlocks,
+) {
+  final repo = scheduleBlocks ?? ScheduleBlocksRepository.instance;
+  if (!Hive.isBoxOpen(ScheduleBlocksRepository.boxName) &&
+      scheduleBlocks == null) {
+    return const [];
+  }
+  try {
+    return repo.exportAllMaps();
+  } catch (_) {
+    return const [];
+  }
+}
+
 String encodeBackup({
   required NotesRepository notes,
   required TagsRepository tags,
   required DayEntriesRepository dayEntries,
   AttachmentsRepository? attachments,
+  ScheduleGroupsRepository? scheduleGroups,
+  ScheduleBlocksRepository? scheduleBlocks,
 }) {
   final attachmentsRepo = attachments ?? AttachmentsRepository.instance;
   return jsonEncode({
@@ -58,6 +99,8 @@ String encodeBackup({
     'tags': tags.exportSnapshot(),
     'dayEntries': dayEntries.exportAllMaps(),
     'attachments': attachmentsRepo.exportAllMaps(),
+    'scheduleGroups': _safeScheduleGroupsExport(scheduleGroups),
+    'scheduleBlocks': _safeScheduleBlocksExport(scheduleBlocks),
   });
 }
 
@@ -116,6 +159,32 @@ List<Map<String, dynamic>>? _parseAttachmentMaps(List<dynamic>? list) {
   return result;
 }
 
+List<Map<String, dynamic>>? _parseScheduleGroupMaps(List<dynamic>? list) {
+  if (list == null) return const [];
+  final result = <Map<String, dynamic>>[];
+  for (final entry in list) {
+    if (entry is! Map) return null;
+    final map = Map<String, dynamic>.from(entry);
+    if (map['id'] == null || map['name'] == null) return null;
+    final item = ScheduleGroup.fromMap(map);
+    result.add(item.toMap());
+  }
+  return result;
+}
+
+List<Map<String, dynamic>>? _parseScheduleBlockMaps(List<dynamic>? list) {
+  if (list == null) return const [];
+  final result = <Map<String, dynamic>>[];
+  for (final entry in list) {
+    if (entry is! Map) return null;
+    final map = Map<String, dynamic>.from(entry);
+    if (map['id'] == null || map['groupId'] == null) return null;
+    final item = ScheduleBlock.fromMap(map);
+    result.add(item.toMap());
+  }
+  return result;
+}
+
 Map<String, dynamic>? _parseTagsSnapshot(Object? raw) {
   if (raw == null) return null;
   if (raw is! Map) return null;
@@ -155,12 +224,22 @@ BackupPayload? parseBackup(String raw) {
       if (dayEntries == null) return null;
       final attachments = _parseAttachmentMaps(map['attachments'] as List?);
       if (attachments == null) return null;
+      final scheduleGroups = intVersion >= 3
+          ? _parseScheduleGroupMaps(map['scheduleGroups'] as List?)
+          : const <Map<String, dynamic>>[];
+      if (scheduleGroups == null) return null;
+      final scheduleBlocks = intVersion >= 3
+          ? _parseScheduleBlockMaps(map['scheduleBlocks'] as List?)
+          : const <Map<String, dynamic>>[];
+      if (scheduleBlocks == null) return null;
       return BackupPayload(
         version: intVersion,
         notes: notes,
         tags: _parseTagsSnapshot(map['tags']),
         dayEntries: dayEntries,
         attachments: attachments,
+        scheduleGroups: scheduleGroups,
+        scheduleBlocks: scheduleBlocks,
       );
     }
 
@@ -191,12 +270,16 @@ Future<void> exportNotesData(
   TagsRepository? tags,
   DayEntriesRepository? dayEntries,
   AttachmentsRepository? attachments,
+  ScheduleGroupsRepository? scheduleGroups,
+  ScheduleBlocksRepository? scheduleBlocks,
 }) async {
   final payload = encodeBackup(
     notes: notes,
     tags: tags ?? TagsRepository.instance,
     dayEntries: dayEntries ?? DayEntriesRepository.instance,
     attachments: attachments ?? AttachmentsRepository.instance,
+    scheduleGroups: scheduleGroups ?? ScheduleGroupsRepository.instance,
+    scheduleBlocks: scheduleBlocks ?? ScheduleBlocksRepository.instance,
   );
   await _shareBackupFile(payload);
 }
@@ -226,12 +309,24 @@ Future<void> applyBackupPayload({
   required TagsRepository tags,
   required DayEntriesRepository dayEntries,
   AttachmentsRepository? attachments,
+  ScheduleGroupsRepository? scheduleGroups,
+  ScheduleBlocksRepository? scheduleBlocks,
 }) async {
   final attachmentsRepo = attachments ?? AttachmentsRepository.instance;
+  final groupsRepo = scheduleGroups ??
+      (Hive.isBoxOpen(ScheduleGroupsRepository.boxName)
+          ? ScheduleGroupsRepository.instance
+          : null);
+  final blocksRepo = scheduleBlocks ??
+      (Hive.isBoxOpen(ScheduleBlocksRepository.boxName)
+          ? ScheduleBlocksRepository.instance
+          : null);
   final notesSnapshot = notes.exportAllMaps();
   final tagsSnapshot = tags.exportSnapshot();
   final daySnapshot = dayEntries.exportAllMaps();
   final attachmentsSnapshot = attachmentsRepo.exportAllMaps();
+  final groupsSnapshot = groupsRepo?.exportAllMaps();
+  final blocksSnapshot = blocksRepo?.exportAllMaps();
 
   try {
     await notes.replaceAllFromMaps(payload.notes);
@@ -250,12 +345,23 @@ Future<void> applyBackupPayload({
       await attachmentsRepo.resetAll();
     }
 
+    if (payload.version >= 3) {
+      await groupsRepo?.replaceAllFromMaps(payload.scheduleGroups);
+      await blocksRepo?.replaceAllFromMaps(payload.scheduleBlocks);
+    }
+
     await notes.syncAllReminders();
   } catch (_) {
     await notes.replaceAllFromMaps(notesSnapshot);
     await tags.replaceSnapshot(tagsSnapshot);
     await dayEntries.replaceAllFromMaps(daySnapshot);
     await attachmentsRepo.replaceAllFromMaps(attachmentsSnapshot);
+    if (groupsRepo != null && groupsSnapshot != null) {
+      await groupsRepo.replaceAllFromMaps(groupsSnapshot);
+    }
+    if (blocksRepo != null && blocksSnapshot != null) {
+      await blocksRepo.replaceAllFromMaps(blocksSnapshot);
+    }
     rethrow;
   }
 }
@@ -265,10 +371,14 @@ Future<ImportResult> importNotesData(
   TagsRepository? tags,
   DayEntriesRepository? dayEntries,
   AttachmentsRepository? attachments,
+  ScheduleGroupsRepository? scheduleGroups,
+  ScheduleBlocksRepository? scheduleBlocks,
 }) async {
   final tagsRepo = tags ?? TagsRepository.instance;
   final dayRepo = dayEntries ?? DayEntriesRepository.instance;
   final attachmentsRepo = attachments ?? AttachmentsRepository.instance;
+  final groupsRepo = scheduleGroups ?? ScheduleGroupsRepository.instance;
+  final blocksRepo = scheduleBlocks ?? ScheduleBlocksRepository.instance;
 
   final picked = await FilePicker.platform.pickFiles(
     type: FileType.any,
@@ -297,6 +407,8 @@ Future<ImportResult> importNotesData(
       tags: tagsRepo,
       dayEntries: dayRepo,
       attachments: attachmentsRepo,
+      scheduleGroups: groupsRepo,
+      scheduleBlocks: blocksRepo,
     );
     return ImportResult.success;
   } catch (_) {
@@ -304,20 +416,32 @@ Future<ImportResult> importNotesData(
   }
 }
 
-/// Wipes all local content boxes (notes, tags, day log, attachments).
+/// Wipes all local content boxes (notes, tags, day log, attachments, horario).
 Future<void> resetAllAppContent({
   NotesRepository? notes,
   TagsRepository? tags,
   DayEntriesRepository? dayEntries,
   AttachmentsRepository? attachments,
+  ScheduleGroupsRepository? scheduleGroups,
+  ScheduleBlocksRepository? scheduleBlocks,
 }) async {
   final notesRepo = notes ?? NotesRepository.instance;
   final tagsRepo = tags ?? TagsRepository.instance;
   final dayRepo = dayEntries ?? DayEntriesRepository.instance;
   final attachmentsRepo = attachments ?? AttachmentsRepository.instance;
+  final groupsRepo = scheduleGroups ??
+      (Hive.isBoxOpen(ScheduleGroupsRepository.boxName)
+          ? ScheduleGroupsRepository.instance
+          : null);
+  final blocksRepo = scheduleBlocks ??
+      (Hive.isBoxOpen(ScheduleBlocksRepository.boxName)
+          ? ScheduleBlocksRepository.instance
+          : null);
 
   await notesRepo.resetAll();
   await tagsRepo.resetToDefaults();
   await dayRepo.resetAll();
   await attachmentsRepo.resetAll();
+  await blocksRepo?.resetAll();
+  await groupsRepo?.resetAll();
 }

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/web/local_tab_sync.dart';
+import '../../horario/data/schedule_blocks_repository.dart';
+import '../../horario/data/schedule_groups_repository.dart';
 import '../../notes/data/day_entries_repository.dart';
 import '../../notes/data/notes_repository.dart';
 import '../../notes/data/tags_repository.dart';
@@ -25,6 +27,8 @@ class LocalTabSyncService {
     NotesRepository.instance.changes,
     TagsRepository.instance.changes,
     DayEntriesRepository.instance.changes,
+    ScheduleGroupsRepository.instance.changes,
+    ScheduleBlocksRepository.instance.changes,
   ]);
 
   void _onLocalChange() {
@@ -44,6 +48,8 @@ class LocalTabSyncService {
         NotesRepository.instance.reloadFromPeerTab(),
         TagsRepository.instance.reloadFromPeerTab(),
         DayEntriesRepository.instance.reloadFromPeerTab(),
+        ScheduleGroupsRepository.instance.reloadFromPeerTab(),
+        ScheduleBlocksRepository.instance.reloadFromPeerTab(),
       ]);
       if (SyncService.instance.isAvailable) {
         await SyncService.instance.syncNow();
