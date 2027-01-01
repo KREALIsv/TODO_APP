@@ -396,6 +396,12 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
           textInputAction: TextInputAction.newline,
           minLines: 1,
           maxLines: 8,
+          // ≥16px avoids Safari auto-zoom when maximum-scale is not locked.
+          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                fontSize: (Theme.of(context).textTheme.bodyLarge?.fontSize ?? 16)
+                    .clamp(16, 22)
+                    .toDouble(),
+              ),
           scrollPadding: kIsWeb
               ? EdgeInsets.zero
               : const EdgeInsets.only(bottom: 120),
@@ -410,6 +416,11 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
           textCapitalization: TextCapitalization.sentences,
           minLines: 4,
           maxLines: 8,
+          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                fontSize: (Theme.of(context).textTheme.bodyLarge?.fontSize ?? 16)
+                    .clamp(16, 22)
+                    .toDouble(),
+              ),
           scrollPadding: kIsWeb
               ? EdgeInsets.zero
               : const EdgeInsets.only(bottom: 120),
@@ -557,7 +568,18 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
     return Scaffold(
       resizeToAvoidBottomInset: true,
       appBar: AppBar(
-        title: Text(_appBarTitle),
+        // Scale down on narrow widths (e.g. 390) so the full title stays
+        // readable without pushing pin/archive/delete/Guardar off-layout.
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            _appBarTitle,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
         actions: _buildActions(),
       ),
       body: SafeArea(

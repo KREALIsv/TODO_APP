@@ -108,4 +108,55 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 1));
   });
+
+  testWidgets('AppBar title stays fully visible at 390 without pushing actions', (
+    WidgetTester tester,
+  ) async {
+    const viewport = Size(390, 844);
+    tester.view.physicalSize = viewport;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final existing = NoteItem(
+      id: 'task-390',
+      type: NoteType.task,
+      title: 'Comprar pan',
+      body: '',
+      pinned: false,
+      completed: false,
+      createdAt: DateTime(2026, 1, 1),
+      updatedAt: DateTime(2026, 1, 1),
+    );
+
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(size: viewport),
+        child: MaterialApp(
+          home: NoteEditorScreen(
+            item: existing,
+            repository: notes,
+            tagsRepository: tags,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final titleFinder = find.text('Editar tarea');
+    final saveFinder = find.widgetWithText(TextButton, 'Guardar');
+    expect(titleFinder, findsOneWidget);
+    expect(saveFinder, findsOneWidget);
+
+    final titleRect = tester.getRect(titleFinder);
+    final saveRect = tester.getRect(saveFinder);
+    expect(titleRect.left, greaterThanOrEqualTo(0));
+    expect(titleRect.right, lessThanOrEqualTo(saveRect.left + 0.5));
+    expect(saveRect.right, lessThanOrEqualTo(viewport.width + 0.5));
+    expect(titleRect.width, greaterThan(40));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
+  });
 }

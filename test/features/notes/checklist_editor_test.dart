@@ -221,6 +221,110 @@ void main() {
     expect(field.style?.fontSize, greaterThanOrEqualTo(16));
   });
 
+  testWidgets('delete item control exposes ≥44×44 touch target', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ChecklistEditor(
+            title: 'Mi lista',
+            items: const [
+              ChecklistItem(id: '1', title: 'Paso 1', completed: false),
+            ],
+            onChanged: ({required title, required items}) {},
+          ),
+        ),
+      ),
+    );
+
+    final deleteButton = find.byTooltip('Eliminar elemento');
+    expect(deleteButton, findsOneWidget);
+    final size = tester.getSize(deleteButton);
+    expect(size.width, greaterThanOrEqualTo(44));
+    expect(size.height, greaterThanOrEqualTo(44));
+  });
+
+  testWidgets('adding a draft autofocuses the new item for typing', (
+    WidgetTester tester,
+  ) async {
+    var checklistItems = const <ChecklistItem>[
+      ChecklistItem(id: '1', title: 'Paso 1', completed: false),
+    ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              return ChecklistEditor(
+                title: 'Mi lista',
+                items: checklistItems,
+                onChanged: ({required title, required items}) {
+                  setState(() => checklistItems = items);
+                },
+              );
+            },
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Añade un elemento'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(checklistItems.length, 2);
+    expect(checklistItems.last.title, '');
+
+    final draftField = tester.widget<TextField>(find.byType(TextField).last);
+    expect(draftField.focusNode?.hasFocus, isTrue);
+  });
+
+  testWidgets('empty draft items are excluded from checklist progress', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ChecklistEditor(
+            title: 'Mi lista',
+            items: const [
+              ChecklistItem(id: '1', title: 'Paso 1', completed: true),
+              ChecklistItem(id: '2', title: '', completed: false),
+            ],
+            onChanged: ({required title, required items}) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('1/1'), findsOneWidget);
+    expect(find.text('1/2'), findsNothing);
+    expect(find.text('0/1'), findsNothing);
+  });
+
+  testWidgets('progress row is hidden when only empty drafts exist', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ChecklistEditor(
+            title: 'Mi lista',
+            items: const [
+              ChecklistItem(id: '1', title: '', completed: false),
+            ],
+            onChanged: ({required title, required items}) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.textContaining('/'), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+  });
+
   testWidgets('adding first draft keeps row on-screen without forced scroll jump', (
     WidgetTester tester,
   ) async {

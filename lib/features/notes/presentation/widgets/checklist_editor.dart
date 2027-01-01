@@ -182,7 +182,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
         ),
       ],
     );
-    // Web: keep the new draft in view without focusing it (focus blanks Safari).
+    // Web: keep the new draft in view; focus comes from the draft row itself.
     if (kIsWeb) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -246,8 +246,12 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
       );
     }
 
-    final total = widget.items.length;
-    final done = widget.items.where((item) => item.completed).length;
+    // Empty drafts are placeholders — don't inflate 0/1 progress.
+    final countableItems = widget.items
+        .where((item) => item.title.trim().isNotEmpty)
+        .toList(growable: false);
+    final total = countableItems.length;
+    final done = countableItems.where((item) => item.completed).length;
     final progress = total == 0 ? 0.0 : done / total;
 
     return Column(
@@ -499,10 +503,10 @@ class _ChecklistItemRowState extends State<_ChecklistItemRow> {
     _controller = TextEditingController(text: widget.item.title);
     _focusNode = FocusNode();
     _focusNode.addListener(_onFocusChanged);
-    // Never autofocus drafts on web: Safari + Flutter both scroll the focused
-    // DOM input and park the editor above the visual viewport (blank screen
-    // above the keyboard). Native keeps the convenience autofocus.
-    if (_isDraft && !kIsWeb) {
+    // Autofocus new drafts so the cursor is ready to type (incl. web).
+    // Blank-screen pan on Safari is mitigated by web/index.html
+    // (focus preventScroll + scrollIntoView block) and ≥16px input font.
+    if (_isDraft) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _isDraft) _focusNode.requestFocus();
       });
@@ -617,11 +621,16 @@ class _ChecklistItemRowState extends State<_ChecklistItemRow> {
                     onPressed: widget.onDelete,
                     icon: const Icon(Icons.close, size: 16),
                     color: AppColors.neutral40,
-                    visualDensity: VisualDensity.compact,
+                    // Keep the glyph compact but meet ≥44×44 touch target.
+                    visualDensity: VisualDensity.standard,
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(
-                      minWidth: 28,
-                      minHeight: 28,
+                      minWidth: 44,
+                      minHeight: 44,
+                    ),
+                    style: IconButton.styleFrom(
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      minimumSize: const Size(44, 44),
                     ),
                   ),
                 ),
