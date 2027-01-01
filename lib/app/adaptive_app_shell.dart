@@ -13,8 +13,6 @@ import '../features/profile/presentation/profile_panel.dart';
 import '../features/settings/data/settings_repository.dart';
 import '../features/settings/presentation/settings_screen.dart';
 import '../features/settings/presentation/widgets/list_background_layer.dart';
-import '../features/shell/domain/app_destination.dart';
-import '../features/shell/presentation/app_primary_nav.dart';
 import '../features/shell/presentation/desktop_context_panel.dart';
 import '../features/shell/presentation/desktop_panel_state.dart';
 
@@ -42,7 +40,6 @@ class _AdaptiveAppShellState extends State<AdaptiveAppShell> {
   VoidCallback? _resetHomeDay;
   void Function(DateTime)? _setHomeSelectedDay;
   DateTime _homeSelectedDay = dateOnly(DateTime.now());
-  AppDestination _destination = AppDestination.home;
 
   NotesRepository get _repo => widget.repository ?? NotesRepository.instance;
   SettingsRepository get _settings =>
@@ -53,27 +50,11 @@ class _AdaptiveAppShellState extends State<AdaptiveAppShell> {
       : null;
 
   void _onFilterSelected(NotesFilter filter) {
-    setState(() {
-      _destination = AppDestination.home;
-      _activeFilter = filter;
-    });
-  }
-
-  void _selectDestination(AppDestination destination) {
-    setState(() {
-      _destination = destination;
-      if (destination != AppDestination.home &&
-          _panelView == DesktopPanelView.editor) {
-        _panelView = DesktopPanelView.summary;
-        _editorItemId = null;
-        _editorContextDay = null;
-      }
-    });
+    setState(() => _activeFilter = filter);
   }
 
   void _openNoteEditor(NoteEditorRequest request) {
     setState(() {
-      _destination = AppDestination.home;
       _panelView = DesktopPanelView.editor;
       _editorItemId = request.item?.id;
       _editorInitialType = request.initialType;
@@ -113,6 +94,14 @@ class _AdaptiveAppShellState extends State<AdaptiveAppShell> {
     setState(() => _panelView = DesktopPanelView.summary);
   }
 
+  Future<void> _openHorario() {
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => HorarioScreen(settings: _settings),
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -133,31 +122,6 @@ class _AdaptiveAppShellState extends State<AdaptiveAppShell> {
     );
   }
 
-  Widget _homeScreen({
-    required bool embeddedInShell,
-    required bool useMasterDetail,
-    VoidCallback? onOpenSettings,
-  }) {
-    return HomeScreen(
-      repository: _repo,
-      activeFilter: _activeFilter,
-      onFilterChanged: _onFilterSelected,
-      embeddedInShell: embeddedInShell,
-      onOpenSettings: onOpenSettings,
-      onRegisterDayReset: (callback) => _resetHomeDay = callback,
-      onRegisterDayNavigation: (setter) => _setHomeSelectedDay = setter,
-      onSelectedDayChanged: (day) {
-        setState(() => _homeSelectedDay = day);
-      },
-      onOpenNoteEditor: useMasterDetail ? _openNoteEditor : null,
-      selectedNoteId: useMasterDetail ? _selectedNoteId : null,
-    );
-  }
-
-  Widget _horarioScreen() {
-    return HorarioScreen(settings: _settings);
-  }
-
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -166,28 +130,10 @@ class _AdaptiveAppShellState extends State<AdaptiveAppShell> {
         final useMasterDetail = layout == AdaptiveLayout.expanded;
 
         if (layout == AdaptiveLayout.compact) {
-          return Scaffold(
-            backgroundColor: Colors.transparent,
-            body: ListBackgroundScaffoldBody(
-              settings: _settings,
-              child: IndexedStack(
-                index: appDestinationIndex(_destination),
-                children: [
-                  _homeScreen(
-                    embeddedInShell: false,
-                    useMasterDetail: false,
-                  ),
-                  _horarioScreen(),
-                ],
-              ),
-            ),
-            bottomNavigationBar: NavigationBar(
-              selectedIndex: appDestinationIndex(_destination),
-              destinations: appMobileDestinations(),
-              onDestinationSelected: (index) {
-                _selectDestination(appDestinationFromIndex(index));
-              },
-            ),
+          return HomeScreen(
+            repository: _repo,
+            activeFilter: _activeFilter,
+            onFilterChanged: _onFilterSelected,
           );
         }
 
@@ -210,45 +156,38 @@ class _AdaptiveAppShellState extends State<AdaptiveAppShell> {
               children: [
                 SizedBox(
                   width: AdaptiveBreakpoints.profileSidebarWidth,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      AppSidebarPrimaryNav(
-                        selected: _destination,
-                        onSelected: _selectDestination,
-                      ),
-                      const Divider(height: 1, thickness: 1),
-                      Expanded(
-                        child: ProfilePanel(
-                          repository: _repo,
-                          settings: _settings,
-                          density: ProfilePanelDensity.sidebar,
-                          onFilterSelected: _onFilterSelected,
-                          onOpenSettings: () =>
-                              _openSettings(layout: layout),
-                          onNavigateToDay: (day) {
-                            _selectDestination(AppDestination.home);
-                            _setHomeSelectedDay?.call(day);
-                          },
-                          selectedDay: _homeSelectedDay,
-                        ),
-                      ),
-                    ],
+                  child: ProfilePanel(
+                    repository: _repo,
+                    settings: _settings,
+                    density: ProfilePanelDensity.sidebar,
+                    onFilterSelected: _onFilterSelected,
+                    onOpenSettings: () => _openSettings(layout: layout),
+                    onOpenHorario: _openHorario,
+                    onNavigateToDay: (day) => _setHomeSelectedDay?.call(day),
+                    selectedDay: _homeSelectedDay,
                   ),
                 ),
                 const VerticalDivider(width: 1, thickness: 1),
                 Expanded(
-                  child: _destination == AppDestination.horario
-                      ? _horarioScreen()
-                      : _homeScreen(
-                          embeddedInShell: true,
-                          useMasterDetail: useMasterDetail,
-                          onOpenSettings: () =>
-                              _openSettings(layout: layout),
-                        ),
+                  child: HomeScreen(
+                    repository: _repo,
+                    activeFilter: _activeFilter,
+                    onFilterChanged: _onFilterSelected,
+                    embeddedInShell: true,
+                    onOpenSettings: () => _openSettings(layout: layout),
+                    onRegisterDayReset: (callback) => _resetHomeDay = callback,
+                    onRegisterDayNavigation:
+                        (setter) => _setHomeSelectedDay = setter,
+                    onSelectedDayChanged: (day) {
+                      setState(() => _homeSelectedDay = day);
+                    },
+                    onOpenNoteEditor:
+                        useMasterDetail ? _openNoteEditor : null,
+                    selectedNoteId:
+                        useMasterDetail ? _selectedNoteId : null,
+                  ),
                 ),
-                if (useMasterDetail &&
-                    _destination == AppDestination.home) ...[
+                if (useMasterDetail) ...[
                   const VerticalDivider(width: 1, thickness: 1),
                   SizedBox(
                     width: AdaptiveBreakpoints.contextPanelWidth,

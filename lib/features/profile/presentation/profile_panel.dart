@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_surface.dart';
 import '../../../global/widgets/activity_stat_card.dart';
+import '../../horario/presentation/widgets/horario_entry_card.dart';
 import '../../notes/data/notes_repository.dart';
 import '../../notes/domain/activity_stats.dart';
 import '../../notes/domain/notes_filter.dart';
@@ -33,6 +34,7 @@ class ProfilePanel extends StatelessWidget {
     this.density = ProfilePanelDensity.fullScreen,
     this.onFilterSelected,
     this.onOpenSettings,
+    this.onOpenHorario,
     this.onNavigateToDay,
     this.selectedDay,
   });
@@ -42,6 +44,7 @@ class ProfilePanel extends StatelessWidget {
   final ProfilePanelDensity density;
   final ValueChanged<NotesFilter>? onFilterSelected;
   final VoidCallback? onOpenSettings;
+  final VoidCallback? onOpenHorario;
   final ValueChanged<DateTime>? onNavigateToDay;
   final DateTime? selectedDay;
 
@@ -98,6 +101,13 @@ class ProfilePanel extends StatelessWidget {
                     selectedDay: selectedDay,
                     onNavigateToDay: onNavigateToDay,
                   ),
+                  // Desktop sidebar already shows the month calendar — one
+                  // Horario card under it. Mobile profile uses heatmap, so
+                  // we don't force a card there (Horario stays in the rows).
+                  if (isSidebar && onOpenHorario != null) ...[
+                    const SizedBox(height: 12),
+                    HorarioEntryCard(onTap: onOpenHorario!),
+                  ],
                   const SizedBox(height: 16),
                   ProfileSecondaryStats(
                     bestStreak: baseStats.bestStreak,
@@ -118,6 +128,7 @@ class ProfilePanel extends StatelessWidget {
                     taskCount: counts.tasks,
                     pendingTasks: counts.pendingTasks,
                     onFilterSelected: onFilterSelected,
+                    onOpenHorario: onOpenHorario,
                   ),
                   if (onOpenSettings != null) ...[
                     const SizedBox(height: 12),
@@ -361,6 +372,7 @@ class ProfileContentRows extends StatelessWidget {
     required this.taskCount,
     required this.pendingTasks,
     this.onFilterSelected,
+    this.onOpenHorario,
   });
 
   final TextTheme textTheme;
@@ -368,6 +380,7 @@ class ProfileContentRows extends StatelessWidget {
   final int taskCount;
   final int pendingTasks;
   final ValueChanged<NotesFilter>? onFilterSelected;
+  final VoidCallback? onOpenHorario;
 
   void _selectFilter(BuildContext context, NotesFilter filter) {
     if (onFilterSelected != null) {
@@ -375,6 +388,14 @@ class ProfileContentRows extends StatelessWidget {
       return;
     }
     Navigator.of(context).pop(ProfileNavigationResult(filter: filter));
+  }
+
+  void _openHorario(BuildContext context) {
+    if (onOpenHorario != null) {
+      onOpenHorario!();
+      return;
+    }
+    // Fallback for callers that only push ProfileScreen.
   }
 
   @override
@@ -406,6 +427,14 @@ class ProfileContentRows extends StatelessWidget {
                 : '$taskCount',
             accent: accent,
             onTap: () => _selectFilter(context, NotesFilter.tasks),
+          ),
+          Divider(height: 1, color: AppSurface.divider(context)),
+          ProfileContentRow(
+            textTheme: textTheme,
+            icon: Icons.calendar_view_week_outlined,
+            title: 'Horario',
+            accent: accent,
+            onTap: () => _openHorario(context),
           ),
         ],
       ),

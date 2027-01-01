@@ -32,6 +32,14 @@ class ScheduleBlocksRepository {
 
   Listenable get changes => _changes;
 
+  bool get isReady {
+    try {
+      return _box.isOpen;
+    } on Error {
+      return false;
+    }
+  }
+
   @visibleForTesting
   Future<void> initWithBox(Box<Map> box) async {
     _box = box;
