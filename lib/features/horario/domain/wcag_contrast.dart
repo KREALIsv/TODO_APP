@@ -34,19 +34,22 @@ Color softerContrastingColor({
   required Color title,
   double minRatio = 4.5,
 }) {
+  // Tiny epsilon avoids float edge cases around exactly 4.5:1.
+  final floor = minRatio - 1e-6;
   var lo = 0.0;
   var hi = 1.0;
   var best = title;
-  for (var i = 0; i < 14; i++) {
+  for (var i = 0; i < 18; i++) {
     final mid = (lo + hi) / 2;
     final candidate = Color.lerp(title, fill, mid)!;
-    if (wcagContrastRatio(candidate, fill) >= minRatio) {
+    if (wcagContrastRatio(candidate, fill) >= floor) {
       best = candidate;
       lo = mid;
     } else {
       hi = mid;
     }
   }
+  if (wcagContrastRatio(best, fill) < minRatio) return title;
   return best;
 }
 

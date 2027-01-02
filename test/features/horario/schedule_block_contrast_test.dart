@@ -1,20 +1,16 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:todos_app/features/horario/domain/wcag_contrast.dart';
 import 'package:todos_app/features/horario/presentation/widgets/schedule_block_chip.dart';
 import 'package:todos_app/features/notes/domain/tag_colors.dart';
+import 'package:todos_app/global/themes/color_scheme.dart';
 
 void main() {
   test('todos los colores de grupo cumplen WCAG AA 4.5:1', () {
+    // Usa los ColorScheme reales de la app (no fromSeed): el pastel se mezcla
+    // con surfaceContainerHighest del tema.
     final schemes = {
-      'claro': ColorScheme.fromSeed(
-        seedColor: const Color(0xFF2DA44E),
-        brightness: Brightness.light,
-      ),
-      'oscuro': ColorScheme.fromSeed(
-        seedColor: const Color(0xFF2DA44E),
-        brightness: Brightness.dark,
-      ),
+      'claro': appColorScheme,
+      'oscuro': appDarkColorScheme,
     };
 
     final failures = <String>[];

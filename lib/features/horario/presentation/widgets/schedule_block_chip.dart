@@ -56,12 +56,16 @@ class ScheduleBlockCardColors {
         : (isCurrent ? 0.48 : 0.38);
     var fill = Color.lerp(surface, accent, mix)!;
 
+    // Always include pure black/white so mid-luminance pastels cannot strand
+    // the picker on a low-contrast scheme ink (e.g. onSurfaceVariant).
     final inkCandidates = <Color>{
       scheme.onSurface,
       scheme.surface,
       scheme.onSurfaceVariant,
       scheme.inverseSurface,
       scheme.onInverseSurface,
+      const Color(0xFF000000),
+      const Color(0xFFFFFFFF),
     };
 
     var title = bestContrastingColor(fill, inkCandidates);
@@ -82,12 +86,28 @@ class ScheduleBlockCardColors {
       );
       title = bestContrastingColor(fill, inkCandidates);
     }
+    // Last resort: force absolute ink + pull fill to the page surface until AA.
+    if (!meetsWcagAa(title, fill, minRatio: minContrast)) {
+      title = bestContrastingColor(fill, const [
+        Color(0xFF000000),
+        Color(0xFFFFFFFF),
+      ]);
+      fill = ensureFillSupportsInk(
+        fill: fill,
+        surface: scheme.surface,
+        ink: title,
+        minRatio: minContrast,
+      );
+    }
 
-    final time = softerContrastingColor(
+    var time = softerContrastingColor(
       fill: fill,
       title: title,
       minRatio: minContrast,
     );
+    if (!meetsWcagAa(time, fill, minRatio: minContrast)) {
+      time = title;
+    }
 
     assert(() {
       assert(meetsWcagAa(title, fill, minRatio: minContrast));
