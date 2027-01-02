@@ -182,6 +182,10 @@ class ScheduleGroupsEditor extends StatelessWidget {
                 ),
               ),
               TextButton.icon(
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 44),
+                  tapTargetSize: MaterialTapTargetSize.padded,
+                ),
                 onPressed: () => _create(context),
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('Grupo'),
@@ -202,11 +206,19 @@ class ScheduleGroupsEditor extends StatelessWidget {
                 children: [
                   IconButton(
                     tooltip: 'Editar',
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size(44, 44),
+                      tapTargetSize: MaterialTapTargetSize.padded,
+                    ),
                     icon: const Icon(Icons.edit_outlined),
                     onPressed: () => _edit(context, group),
                   ),
                   IconButton(
                     tooltip: 'Borrar',
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size(44, 44),
+                      tapTargetSize: MaterialTapTargetSize.padded,
+                    ),
                     icon: const Icon(Icons.delete_outline),
                     onPressed: () => _delete(context, group),
                   ),

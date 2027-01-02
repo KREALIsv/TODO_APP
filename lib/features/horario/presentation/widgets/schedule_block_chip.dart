@@ -4,6 +4,7 @@ import '../../../notes/domain/tag_colors.dart';
 import '../../domain/schedule_block.dart';
 import '../../domain/schedule_group.dart';
 import '../../domain/schedule_query.dart';
+import '../../domain/wcag_contrast.dart';
 
 /// Visual tokens for a schedule block card (Coursicle-like pastel fill).
 @immutable
@@ -18,45 +19,83 @@ class ScheduleBlockCardColors {
   final Color title;
   final Color time;
 
-  /// Pastel fill from the group swatch + [ColorScheme], readable in light/dark.
+  static const double minContrast = 4.5;
+
+  /// Pastel fill from the group swatch + [ColorScheme], with WCAG AA text.
   static ScheduleBlockCardColors resolve(
     BuildContext context, {
     required String? colorId,
     String? fallbackTag,
     bool isCurrent = false,
   }) {
-    final scheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
+    return resolveForScheme(
+      Theme.of(context).colorScheme,
+      colorId: colorId,
+      fallbackTag: fallbackTag,
+      isCurrent: isCurrent,
+    );
+  }
+
+  /// Scheme-only resolver (tests without a full [BuildContext] tree).
+  static ScheduleBlockCardColors resolveForScheme(
+    ColorScheme scheme, {
+    required String? colorId,
+    String? fallbackTag,
+    bool isCurrent = false,
+  }) {
+    final brightness = scheme.brightness;
     final swatch = colorId == null ? null : TagColors.byId(colorId);
     final Color accent = swatch?.color ??
         (fallbackTag != null
             ? TagColors.byId(TagColors.defaultIdForTag(fallbackTag))!.color
             : TagColors.swatches.first.color);
 
-    // Blend accent into a scheme surface so each group reads as a distinct
-    // pastel without hard-coded hex fills. Slightly stronger when current.
     final surface = scheme.surfaceContainerHighest;
     final mix = brightness == Brightness.dark
         ? (isCurrent ? 0.52 : 0.40)
         : (isCurrent ? 0.48 : 0.38);
-    final fill = Color.lerp(surface, accent, mix)!;
+    var fill = Color.lerp(surface, accent, mix)!;
 
-    final title = _contrastingOn(fill, scheme);
-    // Softer secondary line: pull title toward the fill.
-    final time = Color.lerp(title, fill, 0.32)!;
+    final inkCandidates = <Color>{
+      scheme.onSurface,
+      scheme.surface,
+      scheme.onSurfaceVariant,
+      scheme.inverseSurface,
+      scheme.onInverseSurface,
+    };
+
+    var title = bestContrastingColor(fill, inkCandidates);
+    fill = ensureFillSupportsInk(
+      fill: fill,
+      surface: surface,
+      ink: title,
+      minRatio: minContrast,
+    );
+    // Re-pick after any fill nudge (pastel kept, slightly closer to surface).
+    title = bestContrastingColor(fill, inkCandidates);
+    if (!meetsWcagAa(title, fill, minRatio: minContrast)) {
+      fill = ensureFillSupportsInk(
+        fill: fill,
+        surface: scheme.surface,
+        ink: title,
+        minRatio: minContrast,
+      );
+      title = bestContrastingColor(fill, inkCandidates);
+    }
+
+    final time = softerContrastingColor(
+      fill: fill,
+      title: title,
+      minRatio: minContrast,
+    );
+
+    assert(() {
+      assert(meetsWcagAa(title, fill, minRatio: minContrast));
+      assert(meetsWcagAa(time, fill, minRatio: minContrast));
+      return true;
+    }());
 
     return ScheduleBlockCardColors(fill: fill, title: title, time: time);
-  }
-
-  static Color _contrastingOn(Color fill, ColorScheme scheme) {
-    // Scheme-derived ink: dark text on light pastels, light text on dark ones.
-    final inkOnLight = scheme.brightness == Brightness.light
-        ? scheme.onSurface
-        : scheme.surface;
-    final inkOnDark = scheme.brightness == Brightness.light
-        ? scheme.surface
-        : scheme.onSurface;
-    return fill.computeLuminance() > 0.55 ? inkOnLight : inkOnDark;
   }
 }
 

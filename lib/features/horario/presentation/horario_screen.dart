@@ -38,6 +38,7 @@ class _HorarioScreenState extends State<HorarioScreen> {
   late DateTime _selectedDay;
   late DateTime _now;
   Timer? _clock;
+  late final Listenable _reposListenable;
 
   ScheduleBlocksRepository get _blocks =>
       widget.blocksRepository ?? ScheduleBlocksRepository.instance;
@@ -52,6 +53,7 @@ class _HorarioScreenState extends State<HorarioScreen> {
     final now = DateTime.now();
     _now = now;
     _selectedDay = DateTime(now.year, now.month, now.day);
+    _reposListenable = Listenable.merge([_blocks.changes, _groups.changes]);
     _scheduleClock();
   }
 
@@ -208,6 +210,8 @@ class _HorarioScreenState extends State<HorarioScreen> {
             onBlockTap: (block) => _onBlockTap(block, editing: _editing),
           );
 
+    final showEmpty = !_editing && blocks.isEmpty;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -226,7 +230,22 @@ class _HorarioScreenState extends State<HorarioScreen> {
             ),
           ),
         ],
-        Expanded(child: timeline),
+        Expanded(
+          child: showEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 32),
+                    child: Text(
+                      'Todavía no hay bloques. Creá el tuyo desde «Editar horario».',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                            color: AppSurface.secondary(context),
+                          ),
+                    ),
+                  ),
+                )
+              : timeline,
+        ),
       ],
     );
   }
@@ -234,7 +253,7 @@ class _HorarioScreenState extends State<HorarioScreen> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([_blocks.changes, _groups.changes]),
+      listenable: _reposListenable,
       builder: (context, _) {
         final blocks = _blocks.getAll();
         final groups = _groups.getAll();
@@ -252,6 +271,10 @@ class _HorarioScreenState extends State<HorarioScreen> {
               Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: TextButton(
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 44),
+                    tapTargetSize: MaterialTapTargetSize.padded,
+                  ),
                   onPressed: () => setState(() => _editing = !_editing),
                   child: Text(_editing ? 'Listo' : 'Editar horario'),
                 ),

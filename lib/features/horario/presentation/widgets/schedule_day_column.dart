@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_surface.dart';
 import '../../domain/schedule_block.dart';
 import '../../domain/schedule_group.dart';
+import '../../domain/schedule_overlap_layout.dart';
 import '../../domain/schedule_query.dart';
 import 'schedule_block_chip.dart';
 import 'schedule_now_line.dart';
@@ -46,6 +47,7 @@ class ScheduleDayColumn extends StatelessWidget {
     final span = (endMinute - startMinute).clamp(60, 24 * 60);
     final height = span * pixelsPerMinute;
     final dayBlocks = blocksForWeekday(blocks, date.weekday);
+    final lanes = layoutScheduleBlockLanes(dayBlocks);
     final current = _isToday ? currentBlockAt(dayBlocks, now) : null;
     final remaining = current == null ? null : remainingInBlock(current, now);
 
@@ -95,48 +97,70 @@ class ScheduleDayColumn extends StatelessWidget {
           ),
         SizedBox(
           height: height,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              for (var minute = startMinute; minute <= endMinute; minute += 60)
-                Positioned(
-                  top: (minute - startMinute) * pixelsPerMinute,
-                  left: 0,
-                  right: 0,
-                  child: Container(
-                    height: 1,
-                    color: AppSurface.divider(context).withValues(alpha: 0.7),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              const gutter = 3.0;
+              const gap = 2.0;
+              final usable = constraints.maxWidth - gutter * 2;
+              final blockWidgets = <Widget>[
+                for (final lane in lanes)
+                  Positioned(
+                    top: (lane.block.startMinute - startMinute) *
+                            pixelsPerMinute +
+                        2,
+                    left: gutter +
+                        lane.column *
+                            (((usable - gap * (lane.columnCount - 1)) /
+                                    lane.columnCount) +
+                                gap),
+                    width: (usable - gap * (lane.columnCount - 1)) /
+                        lane.columnCount,
+                    child: ScheduleBlockChip(
+                      block: lane.block,
+                      group: groupsById[lane.block.groupId],
+                      height: ((lane.block.endMinute - lane.block.startMinute) *
+                                  pixelsPerMinute)
+                              .clamp(28.0, height) -
+                          4,
+                      isCurrent: current?.id == lane.block.id,
+                      compact: true,
+                      onTap: () => onBlockTap(lane.block),
+                    ),
                   ),
-                ),
-              for (final block in dayBlocks)
-                Positioned(
-                  // Small gutter vs hour lines and neighboring blocks.
-                  top: (block.startMinute - startMinute) * pixelsPerMinute + 2,
-                  left: 3,
-                  right: 3,
-                  child: ScheduleBlockChip(
-                    block: block,
-                    group: groupsById[block.groupId],
-                    height: ((block.endMinute - block.startMinute) *
-                                pixelsPerMinute)
-                            .clamp(28.0, height) -
-                        4,
-                    isCurrent: current?.id == block.id,
-                    compact: true,
-                    onTap: () => onBlockTap(block),
-                  ),
-                ),
-              if (_isToday &&
-                  minutesOfDay(now) >= startMinute &&
-                  minutesOfDay(now) <= endMinute)
-                ScheduleNowLine(
-                  top: (minutesOfDay(now) - startMinute) * pixelsPerMinute - 4,
-                  remainingLabel: remaining == null
-                      ? null
-                      : formatRemaining(remaining),
-                  showBadge: current != null,
-                ),
-            ],
+              ];
+
+              return Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  for (var minute = startMinute;
+                      minute <= endMinute;
+                      minute += 60)
+                    Positioned(
+                      top: (minute - startMinute) * pixelsPerMinute,
+                      left: 0,
+                      right: 0,
+                      child: Container(
+                        height: 1,
+                        color:
+                            AppSurface.divider(context).withValues(alpha: 0.7),
+                      ),
+                    ),
+                  ...blockWidgets,
+                  if (_isToday &&
+                      minutesOfDay(now) >= startMinute &&
+                      minutesOfDay(now) <= endMinute)
+                    ScheduleNowLine(
+                      top: (minutesOfDay(now) - startMinute) *
+                              pixelsPerMinute -
+                          4,
+                      remainingLabel: remaining == null
+                          ? null
+                          : formatRemaining(remaining),
+                      showBadge: current != null,
+                    ),
+                ],
+              );
+            },
           ),
         ),
       ],

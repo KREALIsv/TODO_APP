@@ -15,6 +15,9 @@ void main() {
   late SettingsRepository settings;
 
   setUp(() async {
+    try {
+      await Hive.close();
+    } catch (_) {}
     tempDir = await Directory.systemTemp.createTemp('horario_ui_test_');
     Hive.init(tempDir.path);
     final stamp = DateTime.now().microsecondsSinceEpoch.toString();
@@ -69,22 +72,52 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
 
     expect(find.text('Horario'), findsWidgets);
     expect(find.text('Editar horario'), findsOneWidget);
     expect(find.text('Química'), findsWidgets);
 
     await tester.tap(find.text('Editar horario'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
 
     expect(find.text('Listo'), findsOneWidget);
     expect(find.text('Grupos'), findsOneWidget);
     expect(find.text('Bloque'), findsOneWidget);
 
     await tester.tap(find.text('Listo'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
     expect(find.text('Editar horario'), findsOneWidget);
+  });
+
+  testWidgets('estado vacío indica crear desde Editar horario', (tester) async {
+    await tester.runAsync(blocks.resetAll);
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HorarioScreen(
+          blocksRepository: blocks,
+          groupsRepository: groups,
+          settings: settings,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(
+      find.textContaining('Editar horario'),
+      findsWidgets,
+    );
+    expect(
+      find.textContaining('Todavía no hay bloques'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('semana desktop no desborda a 1280', (tester) async {
@@ -100,7 +133,8 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
 
     expect(find.text('Química'), findsWidgets);
     expect(find.text('Horario'), findsWidgets);
