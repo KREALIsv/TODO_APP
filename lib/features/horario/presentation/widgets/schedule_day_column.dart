@@ -49,7 +49,6 @@ class ScheduleDayColumn extends StatelessWidget {
     final dayBlocks = blocksForWeekday(blocks, date.weekday);
     final lanes = layoutScheduleBlockLanes(dayBlocks);
     final current = _isToday ? currentBlockAt(dayBlocks, now) : null;
-    final remaining = current == null ? null : remainingInBlock(current, now);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -153,10 +152,6 @@ class ScheduleDayColumn extends StatelessWidget {
                       top: (minutesOfDay(now) - startMinute) *
                               pixelsPerMinute -
                           4,
-                      remainingLabel: remaining == null
-                          ? null
-                          : formatRemaining(remaining),
-                      showBadge: current != null,
                     ),
                 ],
               );
@@ -175,12 +170,20 @@ class ScheduleTimeGutter extends StatelessWidget {
     required this.endMinute,
     required this.pixelsPerMinute,
     this.topPadding = 0,
+    this.nowTop,
+    this.remainingLabel,
   });
 
   final int startMinute;
   final int endMinute;
   final double pixelsPerMinute;
   final double topPadding;
+
+  /// Absolute top of the now line within this gutter (includes [topPadding]).
+  final double? nowTop;
+
+  /// Minutes remaining pill — kept in the hour gutter so it never covers cards.
+  final String? remainingLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -199,6 +202,21 @@ class ScheduleTimeGutter extends StatelessWidget {
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
                   color: AppSurface.secondary(context),
                 ),
+          ),
+        ),
+      );
+    }
+    if (nowTop != null &&
+        remainingLabel != null &&
+        remainingLabel!.isNotEmpty) {
+      labels.add(
+        Positioned(
+          top: nowTop! - 2,
+          left: 0,
+          right: 2,
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: ScheduleNowRemainingBadge(label: remainingLabel!),
           ),
         ),
       );

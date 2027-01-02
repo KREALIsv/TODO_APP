@@ -6,6 +6,7 @@ import '../../../notes/presentation/widgets/tag_color_picker_sheet.dart';
 import '../../data/schedule_blocks_repository.dart';
 import '../../data/schedule_groups_repository.dart';
 import '../../domain/schedule_group.dart';
+import 'horario_tap_target.dart';
 
 class ScheduleGroupsEditor extends StatelessWidget {
   const ScheduleGroupsEditor({
@@ -41,6 +42,8 @@ class ScheduleGroupsEditor extends StatelessWidget {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: ActionChip(
+                      visualDensity: HorarioTapTarget.chipDensity,
+                      materialTapTargetSize: HorarioTapTarget.chipTapTarget,
                       label: const Text('Elegir color'),
                       avatar: CircleAvatar(
                         backgroundColor:
@@ -64,10 +67,12 @@ class ScheduleGroupsEditor extends StatelessWidget {
               ),
               actions: [
                 TextButton(
+                  style: HorarioTapTarget.textButton(),
                   onPressed: () => Navigator.pop(context, false),
                   child: const Text('Cancelar'),
                 ),
                 FilledButton(
+                  style: HorarioTapTarget.filledButton(),
                   onPressed: () => Navigator.pop(context, true),
                   child: const Text('Crear'),
                 ),
@@ -104,6 +109,8 @@ class ScheduleGroupsEditor extends StatelessWidget {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: ActionChip(
+                      visualDensity: HorarioTapTarget.chipDensity,
+                      materialTapTargetSize: HorarioTapTarget.chipTapTarget,
                       label: const Text('Elegir color'),
                       avatar: CircleAvatar(
                         backgroundColor:
@@ -127,10 +134,12 @@ class ScheduleGroupsEditor extends StatelessWidget {
               ),
               actions: [
                 TextButton(
+                  style: HorarioTapTarget.textButton(),
                   onPressed: () => Navigator.pop(context, false),
                   child: const Text('Cancelar'),
                 ),
                 FilledButton(
+                  style: HorarioTapTarget.filledButton(),
                   onPressed: () => Navigator.pop(context, true),
                   child: const Text('Guardar'),
                 ),
@@ -182,10 +191,7 @@ class ScheduleGroupsEditor extends StatelessWidget {
                 ),
               ),
               TextButton.icon(
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(48, 44),
-                  tapTargetSize: MaterialTapTargetSize.padded,
-                ),
+                style: HorarioTapTarget.textButton(),
                 onPressed: () => _create(context),
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('Grupo'),
@@ -206,19 +212,13 @@ class ScheduleGroupsEditor extends StatelessWidget {
                 children: [
                   IconButton(
                     tooltip: 'Editar',
-                    style: IconButton.styleFrom(
-                      minimumSize: const Size(44, 44),
-                      tapTargetSize: MaterialTapTargetSize.padded,
-                    ),
+                    style: HorarioTapTarget.iconButton(),
                     icon: const Icon(Icons.edit_outlined),
                     onPressed: () => _edit(context, group),
                   ),
                   IconButton(
                     tooltip: 'Borrar',
-                    style: IconButton.styleFrom(
-                      minimumSize: const Size(44, 44),
-                      tapTargetSize: MaterialTapTargetSize.padded,
-                    ),
+                    style: HorarioTapTarget.iconButton(),
                     icon: const Icon(Icons.delete_outline),
                     onPressed: () => _delete(context, group),
                   ),

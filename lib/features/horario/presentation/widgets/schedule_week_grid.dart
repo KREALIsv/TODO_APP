@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../domain/schedule_block.dart';
 import '../../domain/schedule_group.dart';
+import '../../domain/schedule_query.dart';
 import 'schedule_day_column.dart';
 
 class ScheduleWeekGrid extends StatelessWidget {
@@ -31,6 +32,10 @@ class ScheduleWeekGrid extends StatelessWidget {
   static const _gutterWidth = 44.0;
   static const _padLeft = 4.0;
   static const _padRight = 8.0;
+  static const _headerHeight = 52.0;
+
+  bool _isToday(DateTime date) =>
+      date.year == now.year && date.month == now.month && date.day == now.day;
 
   @override
   Widget build(BuildContext context) {
@@ -44,6 +49,20 @@ class ScheduleWeekGrid extends StatelessWidget {
         final needsScroll = ideal < minColumnWidth;
         final colWidth = needsScroll ? minColumnWidth : ideal;
         final gridWidth = colWidth * 7;
+
+        final todayVisible = weekDates.any(_isToday);
+        final todayBlocks =
+            todayVisible ? blocksForWeekday(blocks, now.weekday) : const <ScheduleBlock>[];
+        final current =
+            todayVisible ? currentBlockAt(todayBlocks, now) : null;
+        final remaining =
+            current == null ? null : remainingInBlock(current, now);
+        final nowMinute = minutesOfDay(now);
+        final showNowBadge = todayVisible &&
+            current != null &&
+            remaining != null &&
+            nowMinute >= startMinute &&
+            nowMinute <= endMinute;
 
         final grid = Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -75,7 +94,14 @@ class ScheduleWeekGrid extends StatelessWidget {
                 startMinute: startMinute,
                 endMinute: endMinute,
                 pixelsPerMinute: pixelsPerMinute,
-                topPadding: 52,
+                topPadding: _headerHeight,
+                nowTop: showNowBadge
+                    ? _headerHeight +
+                        (nowMinute - startMinute) * pixelsPerMinute -
+                        4
+                    : null,
+                remainingLabel:
+                    showNowBadge ? formatRemaining(remaining!) : null,
               ),
               SizedBox(
                 width: needsScroll ? columnsWidth : gridWidth,

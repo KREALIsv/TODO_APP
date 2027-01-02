@@ -9,6 +9,7 @@ import '../../data/schedule_blocks_repository.dart';
 import '../../domain/schedule_block.dart';
 import '../../domain/schedule_group.dart';
 import '../../domain/schedule_query.dart';
+import 'horario_tap_target.dart';
 
 Future<void> showScheduleBlockDetailSheet({
   required BuildContext context,
@@ -230,6 +231,7 @@ class _ScheduleBlockDetailSheetState extends State<_ScheduleBlockDetailSheet> {
                       title: Text(item.displayTitle),
                       trailing: IconButton(
                         tooltip: 'Desvincular',
+                        style: HorarioTapTarget.iconButton(),
                         icon: const Icon(Icons.link_off),
                         onPressed: () => _unlink(item.id),
                       ),
@@ -240,6 +242,7 @@ class _ScheduleBlockDetailSheetState extends State<_ScheduleBlockDetailSheet> {
               ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
+              style: HorarioTapTarget.outlinedButton(),
               onPressed: _linkNote,
               icon: const Icon(Icons.link),
               label: const Text('Vincular nota o tarea'),

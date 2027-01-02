@@ -11,6 +11,7 @@ import '../data/schedule_groups_repository.dart';
 import '../domain/schedule_block.dart';
 import '../domain/schedule_group.dart';
 import '../domain/schedule_query.dart';
+import 'widgets/horario_tap_target.dart';
 import 'widgets/schedule_block_detail_sheet.dart';
 import 'widgets/schedule_block_editor_sheet.dart';
 import 'widgets/schedule_day_column.dart';
@@ -145,6 +146,8 @@ class _HorarioScreenState extends State<HorarioScreen> {
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: ChoiceChip(
+                visualDensity: HorarioTapTarget.chipDensity,
+                materialTapTargetSize: HorarioTapTarget.chipTapTarget,
                 label: Text(
                   '${scheduleWeekdayLabelsShort[day.weekday]} ${day.day}',
                 ),
@@ -172,6 +175,21 @@ class _HorarioScreenState extends State<HorarioScreen> {
     final range = _visibleRange(blocks);
     final week = weekDatesContaining(_selectedDay);
 
+    final dayBlocks = blocksForWeekday(blocks, _selectedDay.weekday);
+    final isSelectedToday = _selectedDay.year == _now.year &&
+        _selectedDay.month == _now.month &&
+        _selectedDay.day == _now.day;
+    final current =
+        isSelectedToday ? currentBlockAt(dayBlocks, _now) : null;
+    final remaining =
+        current == null ? null : remainingInBlock(current, _now);
+    final nowMinute = minutesOfDay(_now);
+    final showNowBadge = isSelectedToday &&
+        current != null &&
+        remaining != null &&
+        nowMinute >= range.$1 &&
+        nowMinute <= range.$2;
+
     final timeline = compact
         ? SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(8, 8, 12, 24),
@@ -182,6 +200,11 @@ class _HorarioScreenState extends State<HorarioScreen> {
                   startMinute: range.$1,
                   endMinute: range.$2,
                   pixelsPerMinute: 1.4,
+                  nowTop: showNowBadge
+                      ? (nowMinute - range.$1) * 1.4 - 4
+                      : null,
+                  remainingLabel:
+                      showNowBadge ? formatRemaining(remaining!) : null,
                 ),
                 Expanded(
                   child: ScheduleDayColumn(
@@ -267,14 +290,17 @@ class _HorarioScreenState extends State<HorarioScreen> {
             title: Text(_editing ? 'Editar horario' : 'Horario'),
             backgroundColor: AppSurface.panelOverlay(context),
             surfaceTintColor: Colors.transparent,
+            leading: IconButton(
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+              style: HorarioTapTarget.iconButton(),
+              icon: const Icon(Icons.arrow_back),
+              onPressed: () => Navigator.of(context).maybePop(),
+            ),
             actions: [
               Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: TextButton(
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(48, 44),
-                    tapTargetSize: MaterialTapTargetSize.padded,
-                  ),
+                  style: HorarioTapTarget.textButton(),
                   onPressed: () => setState(() => _editing = !_editing),
                   child: Text(_editing ? 'Listo' : 'Editar horario'),
                 ),

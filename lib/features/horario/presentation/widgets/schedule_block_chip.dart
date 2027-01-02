@@ -19,7 +19,8 @@ class ScheduleBlockCardColors {
   final Color title;
   final Color time;
 
-  static const double minContrast = 4.5;
+  /// Piso WCAG con margen para cuantización 8-bit (QA W-010).
+  static const double minContrast = 4.6;
 
   /// Pastel fill from the group swatch + [ColorScheme], with WCAG AA text.
   static ScheduleBlockCardColors resolve(
@@ -77,7 +78,7 @@ class ScheduleBlockCardColors {
     );
     // Re-pick after any fill nudge (pastel kept, slightly closer to surface).
     title = bestContrastingColor(fill, inkCandidates);
-    if (!meetsWcagAa(title, fill, minRatio: minContrast)) {
+    if (!meetsWcagAaQuantized(title, fill, minRatio: minContrast)) {
       fill = ensureFillSupportsInk(
         fill: fill,
         surface: scheme.surface,
@@ -87,7 +88,7 @@ class ScheduleBlockCardColors {
       title = bestContrastingColor(fill, inkCandidates);
     }
     // Last resort: force absolute ink + pull fill to the page surface until AA.
-    if (!meetsWcagAa(title, fill, minRatio: minContrast)) {
+    if (!meetsWcagAaQuantized(title, fill, minRatio: minContrast)) {
       title = bestContrastingColor(fill, const [
         Color(0xFF000000),
         Color(0xFFFFFFFF),
@@ -105,6 +106,14 @@ class ScheduleBlockCardColors {
       title: title,
       minRatio: minContrast,
     );
+    if (!meetsWcagAaQuantized(time, fill, minRatio: minContrast)) {
+      time = title;
+    }
+
+    // Entregar colores ya cuantizados: es lo que se pinta en pantalla.
+    fill = quantizeTo8Bit(fill);
+    title = quantizeTo8Bit(title);
+    time = quantizeTo8Bit(time);
     if (!meetsWcagAa(time, fill, minRatio: minContrast)) {
       time = title;
     }
@@ -185,7 +194,7 @@ class ScheduleBlockChip extends StatelessWidget {
               children: [
                 Text(
                   block.title.isEmpty ? 'Sin título' : block.title,
-                  maxLines: compact ? 1 : 2,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: titleStyle,
                 ),

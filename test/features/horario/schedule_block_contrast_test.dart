@@ -5,9 +5,10 @@ import 'package:todos_app/features/notes/domain/tag_colors.dart';
 import 'package:todos_app/global/themes/color_scheme.dart';
 
 void main() {
-  test('todos los colores de grupo cumplen WCAG AA 4.5:1', () {
-    // Usa los ColorScheme reales de la app (no fromSeed): el pastel se mezcla
-    // con surfaceContainerHighest del tema.
+  test('todos los colores de grupo cumplen WCAG ≥4.6 tras cuantizar 8-bit', () {
+    // QA W-010: recorrer la paleta completa de grupos.
+    expect(TagColors.swatches.length, 36);
+
     final schemes = {
       'claro': appColorScheme,
       'oscuro': appDarkColorScheme,
@@ -24,8 +25,11 @@ void main() {
             colorId: swatch.id,
             isCurrent: isCurrent,
           );
-          final titleRatio = wcagContrastRatio(colors.title, colors.fill);
-          final timeRatio = wcagContrastRatio(colors.time, colors.fill);
+          final qFill = quantizeTo8Bit(colors.fill);
+          final qTitle = quantizeTo8Bit(colors.title);
+          final qTime = quantizeTo8Bit(colors.time);
+          final titleRatio = wcagContrastRatio(qTitle, qFill);
+          final timeRatio = wcagContrastRatio(qTime, qFill);
           final state = isCurrent ? 'en curso' : 'normal';
           rows.add(
             '| ${swatch.id} | ${schemeEntry.key} | $state | '
@@ -49,7 +53,7 @@ void main() {
     expect(
       failures,
       isEmpty,
-      reason: 'Contraste insuficiente:\n${failures.join('\n')}\n\n'
+      reason: 'Contraste insuficiente (≥4.6 8-bit):\n${failures.join('\n')}\n\n'
           'Tabla:\n${rows.join('\n')}',
     );
   });

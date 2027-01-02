@@ -4,6 +4,7 @@ import '../../data/schedule_blocks_repository.dart';
 import '../../domain/schedule_block.dart';
 import '../../domain/schedule_group.dart';
 import '../../domain/schedule_query.dart';
+import 'horario_tap_target.dart';
 
 Future<void> showScheduleBlockEditorSheet({
   required BuildContext context,
@@ -159,10 +160,12 @@ class _ScheduleBlockEditorSheetState extends State<_ScheduleBlockEditorSheet> {
         content: Text('¿Borrar «${existing.title}» del horario?'),
         actions: [
           TextButton(
+            style: HorarioTapTarget.textButton(),
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Cancelar'),
           ),
           FilledButton(
+            style: HorarioTapTarget.filledButton(),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Borrar'),
           ),
@@ -226,6 +229,8 @@ class _ScheduleBlockEditorSheetState extends State<_ScheduleBlockEditorSheet> {
               children: [
                 for (final day in scheduleWeekdaysOrdered)
                   FilterChip(
+                    visualDensity: HorarioTapTarget.chipDensity,
+                    materialTapTargetSize: HorarioTapTarget.chipTapTarget,
                     label: Text(scheduleWeekdayLabelsTiny[day] ?? ''),
                     selected: _days.contains(day),
                     onSelected: (selected) {
@@ -245,6 +250,7 @@ class _ScheduleBlockEditorSheetState extends State<_ScheduleBlockEditorSheet> {
               children: [
                 Expanded(
                   child: OutlinedButton(
+                    style: HorarioTapTarget.outlinedButton(),
                     onPressed: _pickStart,
                     child: Text('Inicio ${_start.format(context)}'),
                   ),
@@ -252,6 +258,7 @@ class _ScheduleBlockEditorSheetState extends State<_ScheduleBlockEditorSheet> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: OutlinedButton(
+                    style: HorarioTapTarget.outlinedButton(),
                     onPressed: _pickEnd,
                     child: Text('Fin ${_end.format(context)}'),
                   ),
@@ -260,12 +267,14 @@ class _ScheduleBlockEditorSheetState extends State<_ScheduleBlockEditorSheet> {
             ),
             const SizedBox(height: 20),
             FilledButton(
+              style: HorarioTapTarget.filledButton(),
               onPressed: _save,
               child: const Text('Guardar'),
             ),
             if (widget.existing != null) ...[
               const SizedBox(height: 8),
               TextButton(
+                style: HorarioTapTarget.textButton(),
                 onPressed: _delete,
                 child: const Text('Borrar bloque'),
               ),
