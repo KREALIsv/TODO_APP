@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
@@ -119,7 +120,9 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
     _noteId = item?.id ?? _uuid.v4();
     _discardUnsavedAttachments = true;
 
-    if (!_isEditing) {
+    if (!_isEditing && !kIsWeb) {
+      // Skip title autofocus on web — same Safari focus-scroll blanking as
+      // checklist drafts. User taps the title field to start typing.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _titleFocus.requestFocus();
       });
@@ -351,10 +354,15 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
   }
 
   List<Widget> _buildActions() {
+    // Compact icon actions so "Guardar" stays fully visible at 390px
+    // (default 48px IconButtons + label otherwise clip the trailing edge).
+    const iconConstraints = BoxConstraints(minWidth: 40, minHeight: 40);
     return [
       IconButton(
         tooltip: _pinned ? 'Desfijar' : 'Fijar',
         onPressed: () => setState(() => _pinned = !_pinned),
+        visualDensity: VisualDensity.compact,
+        constraints: iconConstraints,
         icon: Icon(
           _pinned ? Icons.push_pin : Icons.push_pin_outlined,
           color: _pinned ? Theme.of(context).colorScheme.primary : null,
@@ -364,16 +372,26 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
         IconButton(
           tooltip: 'Archivar',
           onPressed: _archive,
+          visualDensity: VisualDensity.compact,
+          constraints: iconConstraints,
           icon: const Icon(Icons.archive_outlined),
         ),
         IconButton(
           tooltip: 'Eliminar',
           onPressed: _delete,
+          visualDensity: VisualDensity.compact,
+          constraints: iconConstraints,
           icon: const Icon(Icons.delete_outline),
         ),
       ],
       TextButton(
         onPressed: _save,
+        style: TextButton.styleFrom(
+          visualDensity: VisualDensity.compact,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          minimumSize: const Size(0, 40),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
         child: const Text('Guardar'),
       ),
     ];
@@ -393,7 +411,15 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
           textInputAction: TextInputAction.newline,
           minLines: 1,
           maxLines: 8,
-          scrollPadding: const EdgeInsets.only(bottom: 120),
+          // ≥16px avoids Safari auto-zoom when maximum-scale is not locked.
+          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                fontSize: (Theme.of(context).textTheme.bodyLarge?.fontSize ?? 16)
+                    .clamp(16, 22)
+                    .toDouble(),
+              ),
+          scrollPadding: kIsWeb
+              ? EdgeInsets.zero
+              : const EdgeInsets.only(bottom: 120),
           decoration: const InputDecoration(
             hintText: 'Escribe un título',
             alignLabelWithHint: true,
@@ -405,7 +431,14 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
           textCapitalization: TextCapitalization.sentences,
           minLines: 4,
           maxLines: 8,
-          scrollPadding: const EdgeInsets.only(bottom: 120),
+          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                fontSize: (Theme.of(context).textTheme.bodyLarge?.fontSize ?? 16)
+                    .clamp(16, 22)
+                    .toDouble(),
+              ),
+          scrollPadding: kIsWeb
+              ? EdgeInsets.zero
+              : const EdgeInsets.only(bottom: 120),
           decoration: const InputDecoration(
             hintText: 'Añade detalles (opcional)',
             alignLabelWithHint: true,
@@ -542,15 +575,53 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
       );
     }
 
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    // On mobile web Safari can pan the visual viewport and hide the AppBar
+    // (and with it Guardar). Keep a save control above the keyboard.
+    final showKeyboardSave = keyboardOpen;
+
     return Scaffold(
+      resizeToAvoidBottomInset: true,
       appBar: AppBar(
-        title: Text(_appBarTitle),
+        // Scale down on narrow widths (e.g. 390) so the full title stays
+        // readable without pushing pin/archive/delete/Guardar off-layout.
+        titleSpacing: 0,
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            _appBarTitle,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
         actions: _buildActions(),
       ),
       body: SafeArea(
         top: false,
+        bottom: !showKeyboardSave,
         child: _buildFields(),
       ),
+      bottomNavigationBar: showKeyboardSave
+          ? Material(
+              elevation: 6,
+              color: Theme.of(context).colorScheme.surface,
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: _save,
+                      child: const Text('Guardar'),
+                    ),
+                  ),
+                ),
+              ),
+            )
+          : null,
     );
   }
 }

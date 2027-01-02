@@ -1,9 +1,16 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../global/themes/app_colors.dart';
+import '../../../../global/themes/tokens.dart';
 import '../../../../global/widgets/outlined_add_chip.dart';
 import '../../domain/checklist_item.dart';
+
+/// iOS Safari zooms the page when a focused `<input>` is under 16px.
+/// Flutter mirrors [TextStyle.fontSize] onto that DOM node, so checklist
+/// fields must stay at bodyLarge (16) — bodyMedium (14) cropped the editor.
+const double _kMinMobileWebInputFontSize = 16;
 
 typedef ChecklistChanged = void Function({
   required String? title,
@@ -176,6 +183,18 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
         ),
       ],
     );
+    // Web: keep the new draft in view; focus comes from the draft row itself.
+    if (kIsWeb) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Scrollable.ensureVisible(
+          context,
+          alignment: 0.55,
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+        );
+      });
+    }
   }
 
   bool get _hasDraftItem =>
@@ -215,7 +234,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text('Checklist', style: textTheme.labelLarge),
-          const SizedBox(height: 8),
+          const SizedBox(height: ThemeTokens.padding),
           Align(
             alignment: Alignment.centerLeft,
             child: OutlinedAddChip(
@@ -228,8 +247,12 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
       );
     }
 
-    final total = widget.items.length;
-    final done = widget.items.where((item) => item.completed).length;
+    // Empty drafts are placeholders — don't inflate 0/1 progress.
+    final countableItems = widget.items
+        .where((item) => item.title.trim().isNotEmpty)
+        .toList(growable: false);
+    final total = countableItems.length;
+    final done = countableItems.where((item) => item.completed).length;
     final progress = total == 0 ? 0.0 : done / total;
 
     return Column(
@@ -251,7 +274,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
           ],
         ),
         if (total > 0) ...[
-          const SizedBox(height: 4),
+          const SizedBox(height: ThemeTokens.padding),
           Row(
             children: [
               Text(
@@ -260,7 +283,7 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                   color: AppColors.neutral60,
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: ThemeTokens.padding),
               Expanded(
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(4),
@@ -275,13 +298,19 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
             ],
           ),
         ],
-        const SizedBox(height: 4),
-        ...widget.items.map((item) => _ChecklistItemRow(
-              item: item,
-              onToggle: () => _toggleItem(item.id),
-              onTitleChanged: (title) => _updateItemTitle(item.id, title),
-              onDelete: () => _removeItem(item.id),
-            )),
+        const SizedBox(height: ThemeTokens.padding),
+        for (var i = 0; i < widget.items.length; i++) ...[
+          if (i > 0) const SizedBox(height: ThemeTokens.padding),
+          _ChecklistItemRow(
+            item: widget.items[i],
+            onToggle: () => _toggleItem(widget.items[i].id),
+            onTitleChanged: (title) =>
+                _updateItemTitle(widget.items[i].id, title),
+            onDelete: () => _removeItem(widget.items[i].id),
+          ),
+        ],
+        // Same label→content gap as TagsEditor / AttachmentsEditor (8).
+        const SizedBox(height: ThemeTokens.padding),
         Align(
           alignment: Alignment.centerLeft,
           child: _hasDraftItem
@@ -473,6 +502,7 @@ class _ChecklistItemRowState extends State<_ChecklistItemRow> {
   bool _focused = false;
 
   bool get _showActions => _hovering || _focused;
+  bool get _isDraft => widget.item.title.trim().isEmpty;
 
   @override
   void initState() {
@@ -480,9 +510,12 @@ class _ChecklistItemRowState extends State<_ChecklistItemRow> {
     _controller = TextEditingController(text: widget.item.title);
     _focusNode = FocusNode();
     _focusNode.addListener(_onFocusChanged);
-    if (widget.item.title.isEmpty) {
+    // Autofocus new drafts so the cursor is ready to type (incl. web).
+    // Blank-screen pan on Safari is mitigated by web/index.html
+    // (focus preventScroll + scrollIntoView block) and ≥16px input font.
+    if (_isDraft) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _focusNode.requestFocus();
+        if (mounted && _isDraft) _focusNode.requestFocus();
       });
     }
   }
@@ -516,84 +549,100 @@ class _ChecklistItemRowState extends State<_ChecklistItemRow> {
     final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final completed = widget.item.completed;
-    final isDraft = widget.item.title.trim().isEmpty;
+    final isDraft = _isDraft;
     final isEditing = _focused || isDraft;
+    // Prefer bodyLarge (16): under 16px Safari zooms and crops the editor.
+    final baseStyle = textTheme.bodyLarge ?? textTheme.bodyMedium;
+    final inputFontSize = (baseStyle?.fontSize ?? _kMinMobileWebInputFontSize)
+        .clamp(_kMinMobileWebInputFontSize, 22.0)
+        .toDouble();
 
     return MouseRegion(
       onEnter: (_) => setState(() => _hovering = true),
       onExit: (_) => setState(() => _hovering = false),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          curve: Curves.easeOut,
-          decoration: BoxDecoration(
-            color: isEditing
-                ? scheme.primaryContainer.withValues(alpha: 0.38)
-                : _showActions
-                    ? AppColors.neutral00
-                    : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
-            border: isEditing
-                ? Border.all(
-                    color: scheme.primary.withValues(alpha: 0.42),
-                    width: 1.5,
-                  )
-                : null,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOut,
+        decoration: BoxDecoration(
+          color: isEditing
+              ? scheme.primaryContainer.withValues(alpha: 0.38)
+              : _showActions
+                  ? AppColors.neutral00
+                  : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          border: isEditing
+              ? Border.all(
+                  color: scheme.primary.withValues(alpha: 0.42),
+                  width: 1.5,
+                )
+              : null,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: ThemeTokens.padding,
+            vertical: ThemeTokens.padding / 2,
           ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: Checkbox(
-                    value: completed,
-                    onChanged: isDraft ? null : (_) => widget.onToggle(),
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    visualDensity: VisualDensity.compact,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              SizedBox(
+                width: 24,
+                height: 24,
+                child: Checkbox(
+                  value: completed,
+                  onChanged: isDraft ? null : (_) => widget.onToggle(),
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+              const SizedBox(width: ThemeTokens.padding),
+              Expanded(
+                child: TextField(
+                  controller: _controller,
+                  focusNode: _focusNode,
+                  textCapitalization: TextCapitalization.sentences,
+                  textInputAction: TextInputAction.done,
+                  minLines: 1,
+                  maxLines: 3,
+                  // Zero on web: default/large scrollPadding + Safari focus
+                  // scroll blanks the editor above the keyboard.
+                  scrollPadding: kIsWeb
+                      ? EdgeInsets.zero
+                      : const EdgeInsets.fromLTRB(20, 24, 20, 48),
+                  style: baseStyle?.copyWith(
+                    fontSize: inputFontSize,
+                    decoration:
+                        completed ? TextDecoration.lineThrough : null,
+                    color: completed ? AppColors.neutral60 : AppColors.black,
+                    height: 1.35,
+                  ),
+                  decoration: _borderlessFieldDecoration,
+                  onChanged: widget.onTitleChanged,
+                  onSubmitted: (_) => _focusNode.unfocus(),
+                ),
+              ),
+              AnimatedOpacity(
+                duration: const Duration(milliseconds: 120),
+                opacity: _showActions ? 1 : 0.35,
+                child: IconButton(
+                  tooltip: 'Eliminar elemento',
+                  onPressed: widget.onDelete,
+                  icon: const Icon(Icons.close, size: 16),
+                  color: AppColors.neutral40,
+                  // Keep the glyph compact but meet ≥44×44 touch target.
+                  visualDensity: VisualDensity.standard,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 44,
+                    minHeight: 44,
+                  ),
+                  style: IconButton.styleFrom(
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    minimumSize: const Size(44, 44),
                   ),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: _controller,
-                    focusNode: _focusNode,
-                    textCapitalization: TextCapitalization.sentences,
-                    textInputAction: TextInputAction.done,
-                    minLines: 1,
-                    maxLines: 3,
-                    style: textTheme.bodyMedium?.copyWith(
-                      decoration:
-                          completed ? TextDecoration.lineThrough : null,
-                      color: completed ? AppColors.neutral60 : AppColors.black,
-                      height: 1.35,
-                    ),
-                    decoration: _borderlessFieldDecoration,
-                    onChanged: widget.onTitleChanged,
-                    onSubmitted: (_) => _focusNode.unfocus(),
-                  ),
-                ),
-                AnimatedOpacity(
-                  duration: const Duration(milliseconds: 120),
-                  opacity: _showActions ? 1 : 0.35,
-                  child: IconButton(
-                    tooltip: 'Eliminar elemento',
-                    onPressed: widget.onDelete,
-                    icon: const Icon(Icons.close, size: 16),
-                    color: AppColors.neutral40,
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(
-                      minWidth: 28,
-                      minHeight: 28,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
