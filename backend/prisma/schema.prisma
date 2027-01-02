@@ -34,10 +34,12 @@ model User {
   identities  UserIdentity[]
   sessions    Session[]
   devices     Device[]
-  notes       Note[]
-  tags        Tag[]
-  dayEntries  DayEntry[]
-  syncCursors SyncCursor[]
+  notes           Note[]
+  tags            Tag[]
+  dayEntries      DayEntry[]
+  scheduleGroups  ScheduleGroup[]
+  scheduleBlocks  ScheduleBlock[]
+  syncCursors     SyncCursor[]
   passwordResetTokens PasswordResetToken[]
   mailSendLogs MailSendLog[]
 
@@ -188,6 +190,43 @@ model DayEntry {
   @@index([userId, noteId, day])
   @@index([userId, serverUpdatedAt])
   @@map("day_entries")
+}
+
+model ScheduleGroup {
+  id              String    @id @db.VarChar(64)
+  userId          String    @map("user_id") @db.Uuid
+  name            String    @db.VarChar(255)
+  colorId         String?   @map("color_id") @db.VarChar(32)
+  payload         Json?
+  serverRevision  BigInt    @map("server_revision")
+  serverUpdatedAt DateTime  @map("server_updated_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, id])
+  @@index([userId, serverUpdatedAt])
+  @@map("schedule_groups")
+}
+
+model ScheduleBlock {
+  id              String    @id @db.VarChar(64)
+  userId          String    @map("user_id") @db.Uuid
+  groupId         String    @map("group_id") @db.VarChar(64)
+  title           String    @db.VarChar(255)
+  payload         Json?
+  serverRevision  BigInt    @map("server_revision")
+  serverUpdatedAt DateTime  @map("server_updated_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, id])
+  @@index([userId, groupId])
+  @@index([userId, serverUpdatedAt])
+  @@map("schedule_blocks")
 }
 
 model SyncCursor {

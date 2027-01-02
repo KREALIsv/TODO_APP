@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../core/layout/adaptive_breakpoints.dart';
 import '../features/auth/presentation/reset_password_screen.dart';
 import '../features/home/presentation/home_screen.dart';
+import '../features/horario/presentation/horario_screen.dart';
 import '../features/notes/data/notes_repository.dart';
 import '../features/notes/domain/date_only.dart';
 import '../features/notes/domain/note_item.dart';
@@ -93,6 +94,14 @@ class _AdaptiveAppShellState extends State<AdaptiveAppShell> {
     setState(() => _panelView = DesktopPanelView.summary);
   }
 
+  Future<void> _openHorario() {
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => HorarioScreen(settings: _settings),
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -153,6 +162,7 @@ class _AdaptiveAppShellState extends State<AdaptiveAppShell> {
                     density: ProfilePanelDensity.sidebar,
                     onFilterSelected: _onFilterSelected,
                     onOpenSettings: () => _openSettings(layout: layout),
+                    onOpenHorario: _openHorario,
                     onNavigateToDay: (day) => _setHomeSelectedDay?.call(day),
                     selectedDay: _homeSelectedDay,
                   ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_surface.dart';
+import '../../horario/presentation/horario_screen.dart';
 import '../../notes/data/notes_repository.dart';
 import '../../settings/data/settings_repository.dart';
 import '../../settings/presentation/settings_screen.dart';
@@ -36,6 +37,14 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
+  Future<void> _openHorario(BuildContext context) {
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => HorarioScreen(settings: _settings),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -50,6 +59,7 @@ class ProfileScreen extends StatelessWidget {
         settings: _settings,
         density: ProfilePanelDensity.fullScreen,
         onOpenSettings: () => _openSettings(context),
+        onOpenHorario: () => _openHorario(context),
         onNavigateToDay: (day) {
           Navigator.of(context).pop(ProfileNavigationResult(day: day));
         },

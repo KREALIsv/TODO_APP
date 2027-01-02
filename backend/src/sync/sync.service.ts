@@ -246,6 +246,70 @@ export class SyncService {
           });
         }
         break;
+
+      case 'scheduleGroup':
+        if (mutation.operation === 'DELETE') {
+          await prisma.scheduleGroup.updateMany({
+            where: { userId, id: mutation.entityId },
+            data: { deletedAt: now },
+          });
+        } else {
+          await prisma.scheduleGroup.upsert({
+            where: { userId_id: { userId, id: mutation.entityId } },
+            create: {
+              id: mutation.entityId,
+              userId,
+              name: (payload.name as string) ?? '',
+              colorId: (payload.colorId as string) ?? null,
+              payload: payload as Prisma.InputJsonValue,
+              serverUpdatedAt: now,
+              serverRevision: await this.nextRevisionFor(prisma, userId),
+            },
+            update: {
+              name: payload.name !== undefined ? (payload.name as string) : undefined,
+              colorId: payload.colorId !== undefined
+                ? (payload.colorId as string) ?? null
+                : undefined,
+              payload: payload as Prisma.InputJsonValue,
+              serverUpdatedAt: now,
+              serverRevision: await this.nextRevisionFor(prisma, userId),
+            },
+          });
+        }
+        break;
+
+      case 'scheduleBlock':
+        if (mutation.operation === 'DELETE') {
+          await prisma.scheduleBlock.updateMany({
+            where: { userId, id: mutation.entityId },
+            data: { deletedAt: now },
+          });
+        } else {
+          await prisma.scheduleBlock.upsert({
+            where: { userId_id: { userId, id: mutation.entityId } },
+            create: {
+              id: mutation.entityId,
+              userId,
+              groupId: (payload.groupId as string) ?? '',
+              title: (payload.title as string) ?? '',
+              payload: payload as Prisma.InputJsonValue,
+              serverUpdatedAt: now,
+              serverRevision: await this.nextRevisionFor(prisma, userId),
+            },
+            update: {
+              groupId: payload.groupId !== undefined
+                ? (payload.groupId as string)
+                : undefined,
+              title: payload.title !== undefined
+                ? (payload.title as string)
+                : undefined,
+              payload: payload as Prisma.InputJsonValue,
+              serverUpdatedAt: now,
+              serverRevision: await this.nextRevisionFor(prisma, userId),
+            },
+          });
+        }
+        break;
     }
   }
 

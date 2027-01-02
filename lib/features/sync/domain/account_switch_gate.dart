@@ -1,3 +1,5 @@
+import '../../horario/data/schedule_blocks_repository.dart';
+import '../../horario/data/schedule_groups_repository.dart';
 import '../../notes/data/day_entries_repository.dart';
 import '../../notes/data/notes_repository.dart';
 import 'sync_conflict.dart';
@@ -16,10 +18,18 @@ class AccountSwitchPrompt {
 bool deviceHasAccountSpecificContent({
   required NotesRepository notes,
   required DayEntriesRepository dayEntries,
+  ScheduleGroupsRepository? scheduleGroups,
+  ScheduleBlocksRepository? scheduleBlocks,
 }) {
   final hasNotes = notes.exportAllMaps().any((map) => !isSyncConflictNoteMap(map));
   if (hasNotes) return true;
-  return dayEntries.getAll().isNotEmpty;
+  if (dayEntries.getAll().isNotEmpty) return true;
+  final groups = scheduleGroups ?? ScheduleGroupsRepository.instance;
+  final blocks = scheduleBlocks ?? ScheduleBlocksRepository.instance;
+  // Default seeded groups alone do not count as account-specific content.
+  if (blocks.getAll().isNotEmpty) return true;
+  final defaultIds = {'default-cursos', 'default-trabajo', 'default-actividades'};
+  return groups.getAll().any((group) => !defaultIds.contains(group.id));
 }
 
 /// Returns a prompt when [currentEmail] differs from the last bound sync account

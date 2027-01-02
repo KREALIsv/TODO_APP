@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_surface.dart';
 import '../../../global/widgets/activity_stat_card.dart';
+import '../../horario/presentation/widgets/horario_entry_card.dart';
 import '../../notes/data/notes_repository.dart';
 import '../../notes/domain/activity_stats.dart';
 import '../../notes/domain/notes_filter.dart';
@@ -33,6 +34,7 @@ class ProfilePanel extends StatelessWidget {
     this.density = ProfilePanelDensity.fullScreen,
     this.onFilterSelected,
     this.onOpenSettings,
+    this.onOpenHorario,
     this.onNavigateToDay,
     this.selectedDay,
   });
@@ -42,6 +44,7 @@ class ProfilePanel extends StatelessWidget {
   final ProfilePanelDensity density;
   final ValueChanged<NotesFilter>? onFilterSelected;
   final VoidCallback? onOpenSettings;
+  final VoidCallback? onOpenHorario;
   final ValueChanged<DateTime>? onNavigateToDay;
   final DateTime? selectedDay;
 
@@ -98,6 +101,12 @@ class ProfilePanel extends StatelessWidget {
                     selectedDay: selectedDay,
                     onNavigateToDay: onNavigateToDay,
                   ),
+                  // Same standalone Horario card under the activity calendar
+                  // on desktop sidebar and mobile Perfil (not inside Notas/Tareas).
+                  if (onOpenHorario != null) ...[
+                    const SizedBox(height: 12),
+                    HorarioEntryCard(onTap: onOpenHorario!),
+                  ],
                   const SizedBox(height: 16),
                   ProfileSecondaryStats(
                     bestStreak: baseStats.bestStreak,

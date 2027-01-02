@@ -6,6 +6,8 @@ import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 
 import 'package:todos_app/app/app.dart';
 import 'package:todos_app/features/home/presentation/home_screen.dart';
+import 'package:todos_app/features/horario/data/schedule_blocks_repository.dart';
+import 'package:todos_app/features/horario/data/schedule_groups_repository.dart';
 import 'package:todos_app/features/notes/data/attachments_repository.dart';
 import 'package:todos_app/features/notes/data/day_entries_repository.dart';
 import 'package:todos_app/features/notes/data/notes_repository.dart';
@@ -33,6 +35,12 @@ void main() {
     await AttachmentsRepository.instance.clear();
     final settingsBox = await Hive.openBox('settings');
     await SettingsRepository.instance.initWithBox(settingsBox);
+    await ScheduleGroupsRepository.instance.initWithBox(
+      await Hive.openBox<Map>('schedule_groups'),
+    );
+    await ScheduleBlocksRepository.instance.initWithBox(
+      await Hive.openBox<Map>('schedule_blocks'),
+    );
   });
 
   tearDownAll(() async {

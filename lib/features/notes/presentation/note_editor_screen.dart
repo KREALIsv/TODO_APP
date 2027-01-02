@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../global/widgets/app_alerts.dart';
+import '../../horario/presentation/widgets/schedule_link_banner.dart';
 import '../../shell/presentation/desktop_column_header.dart';
 import '../data/attachments_repository.dart';
 import '../data/day_entries_repository.dart';
@@ -478,6 +479,10 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
                 return TaskWhenSaveHintBanner(message: hint);
               },
             ),
+        ],
+        if (_isEditing) ...[
+          const SizedBox(height: 24),
+          ScheduleLinkBanner(noteId: _noteId),
         ],
         const SizedBox(height: 24),
         TagsEditor(
