@@ -32,14 +32,17 @@ void main() {
     );
 
     final group = groups.getAll().first;
+    // Include today so compact (day) view always shows the seeded block.
+    final today = DateTime.now().weekday;
     await blocks.create(
       title: 'Química',
       groupId: group.id,
-      daysOfWeek: const [
+      daysOfWeek: {
         DateTime.monday,
         DateTime.wednesday,
         DateTime.friday,
-      ],
+        today,
+      }.toList(),
       startMinute: 9 * 60,
       endMinute: 10 * 60,
     );

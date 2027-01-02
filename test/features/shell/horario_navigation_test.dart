@@ -61,7 +61,8 @@ void main() {
     }
   });
 
-  testWidgets('móvil: inicio sin barra inferior; Horario vía menú Perfil',
+  testWidgets(
+      'móvil: inicio sin barra inferior; Horario vía card en Perfil',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -82,7 +83,6 @@ void main() {
     expect(find.byType(NavigationBar), findsNothing);
     expect(find.byType(HorarioEntryCard), findsNothing);
 
-    // Existing Perfil route (not a new menu).
     await tester.pumpWidget(
       MaterialApp(
         home: ProfileScreen(
@@ -95,20 +95,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.byType(ProfileScreen), findsOneWidget);
-    expect(find.byType(HorarioEntryCard), findsNothing);
+    expect(find.byType(HorarioEntryCard), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ProfileContentRows),
+        matching: find.text('Horario'),
+      ),
+      findsNothing,
+    );
 
-    final horarioInMenu = find.descendant(
-      of: find.byType(ProfileContentRows),
-      matching: find.text('Horario'),
-    );
-    expect(horarioInMenu, findsOneWidget);
-    await tester.scrollUntilVisible(
-      horarioInMenu,
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pump();
-    await tester.tap(horarioInMenu);
+    await tester.ensureVisible(find.byType(HorarioEntryCard));
+    await tester.tap(find.byKey(const Key('horario-entry-card')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
@@ -116,7 +113,7 @@ void main() {
   });
 
   testWidgets(
-      'desktop: card Horario bajo calendario + entrada en menú Perfil',
+      'desktop: card Horario bajo calendario; sin fila en Notas/Tareas',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(1280, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -144,29 +141,20 @@ void main() {
 
     expect(find.byType(NavigationBar), findsNothing);
     expect(find.byType(HorarioEntryCard), findsOneWidget);
-
-    final menuHorario = find.descendant(
-      of: find.byType(ProfileContentRows),
-      matching: find.text('Horario'),
+    expect(
+      find.descendant(
+        of: find.byType(ProfileContentRows),
+        matching: find.text('Horario'),
+      ),
+      findsNothing,
     );
-    expect(menuHorario, findsOneWidget);
 
     await tester.tap(find.byKey(const Key('horario-entry-card')));
     await tester.pump();
     expect(opened, 1);
-
-    await tester.scrollUntilVisible(
-      menuHorario,
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pump();
-    await tester.tap(menuHorario);
-    await tester.pump();
-    expect(opened, 2);
   });
 
-  testWidgets('desktop shell: card visible; sin NavigationBar ni nav primaria',
+  testWidgets('desktop shell: card visible; sin NavigationBar ni fila Horario',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(1280, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -192,7 +180,7 @@ void main() {
         of: find.byType(ProfileContentRows),
         matching: find.text('Horario'),
       ),
-      findsOneWidget,
+      findsNothing,
     );
   });
 }
