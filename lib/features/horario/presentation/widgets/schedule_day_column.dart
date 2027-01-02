@@ -110,16 +110,17 @@ class ScheduleDayColumn extends StatelessWidget {
                 ),
               for (final block in dayBlocks)
                 Positioned(
-                  top: (block.startMinute - startMinute) * pixelsPerMinute + 1,
-                  left: 2,
-                  right: 2,
+                  // Small gutter vs hour lines and neighboring blocks.
+                  top: (block.startMinute - startMinute) * pixelsPerMinute + 2,
+                  left: 3,
+                  right: 3,
                   child: ScheduleBlockChip(
                     block: block,
                     group: groupsById[block.groupId],
                     height: ((block.endMinute - block.startMinute) *
                                 pixelsPerMinute)
                             .clamp(28.0, height) -
-                        2,
+                        4,
                     isCurrent: current?.id == block.id,
                     compact: true,
                     onTap: () => onBlockTap(block),
